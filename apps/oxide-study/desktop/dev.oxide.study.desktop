@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=oxide::study
+Comment=Estudiar Álgebra y Física
+Exec=/home/karlos/.local/bin/oxide-study
+Icon=dev.oxide.study
+Terminal=false
+Categories=Education;

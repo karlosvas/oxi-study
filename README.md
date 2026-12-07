@@ -1,0 +1,23 @@
+# oxide::study
+
+App para aprender las asignaturas de UNIR en el móvil (Nothing Phone 3) y en el escritorio, escrita en Rust con Slint. Ahora mismo trae **Álgebra y Matemática Discreta** y **Fundamentos Físicos de la Informática**; se cambia de una a otra desde el selector de la cabecera o en Ajustes. Diseño propio tipo cuaderno (Papel o Pizarra, cinco colores de rotulador). Las fórmulas se componen con **Typst** integrado (fracciones, matrices, vectores, unidades, tablas), como en un libro. Todo se guarda en local (SQLite), sin cuenta ni red.
+
+## Qué hace
+
+- **Aprender**: el temario en lecciones cortas (26 de Álgebra y 17 de Física) con definiciones, fórmulas, ejemplos resueltos, errores típicos y preguntas para comprobar que lo has entendido.
+- **Practicar**: ejercicios generados sin fin y corregidos al momento, con **solución paso a paso**.
+  - Álgebra: tablas de verdad, inducción, matrices, Gauss, Simplex, Euclides, congruencias, teorema chino del resto, relaciones, Warshall, grafos, ABB…
+  - Física: vectores, Coulomb, campo y potencial, condensadores, Lorentz, Faraday, LR, ondas, efecto fotoeléctrico, Ohm, Kirchhoff, RC, alterna y RLC. Se responde en notación científica (tecla ·10ⁿ) con un 2 % de tolerancia.
+  - Hay pistas (primero el método), acceso directo a la lección y repetición al final de lo que falles. La app elige más a menudo lo que peor llevas y el tema de la semana.
+- **Simulacros**: tests de 10 preguntas como los de UNIR (teoría + ejercicios), o un examen de 20 con todo lo visto. Nota de 0 a 10 y repaso de fallos.
+- **Tarjetas**: la teoría y las fórmulas con repetición espaciada (OTRA VEZ / BIEN / FÁCIL).
+- **Progreso**: dominio por tema y por habilidad, racha, puntos débiles y cuenta atrás a las entregas y exámenes de cada asignatura.
+
+## Probar
+
+```sh
+cargo run -p oxide-study          # escritorio (también se puede responder con el teclado)
+tools/apk.sh                      # APK en dist/oxide-study.apk; si hay móvil conectado, lo instala
+```
+
+En el móvil: copia `dist/oxide-study.apk` y ábrelo, o con cable `adb install -r dist/oxide-study.apk`.

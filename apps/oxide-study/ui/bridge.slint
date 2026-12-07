@@ -1,0 +1,194 @@
+export struct TopicRow {
+    n: int,
+    code: string,
+    number: string,
+    name: string,
+    block: string,
+    percent: int,
+    progress: float,
+    current: bool,
+    seen: bool,
+    lessons-done: int,
+    lessons-total: int,
+}
+
+export struct SkillRow {
+    key: string,
+    name: string,
+    detail: string,
+    percent: int,
+    progress: float,
+}
+
+export struct LessonRow {
+    key: string,
+    title: string,
+    summary: string,
+    code: string,
+    minutes: int,
+    read: bool,
+}
+
+export struct WeakRow {
+    key: string,
+    name: string,
+    code: string,
+    percent: int,
+}
+
+export struct DeadlineRow {
+    title: string,
+    detail: string,
+    days: string,
+    date: string,
+    soon: bool,
+}
+
+export struct Rich {
+    img: image,
+    h: float,
+}
+
+export struct BlockView {
+    kind: int,
+    title: Rich,
+    body: Rich,
+    options: [Rich],
+    correct: int,
+    chosen: int,
+}
+
+export struct Swatch {
+    name: string,
+    color: color,
+}
+
+export global Study {
+    in property <string> greeting;
+    in property <string> week-label;
+    in property <int> focus;
+    in property <string> focus-code;
+    in property <string> focus-name;
+    in property <int> focus-percent;
+    in property <float> focus-progress;
+    in property <int> streak;
+    in property <int> today-done;
+    in property <int> today-correct;
+    in property <int> goal;
+    in property <int> cards-due;
+    in property <string> last-exam;
+    in property <bool> has-next-lesson;
+    in property <LessonRow> next-lesson;
+    in property <[DeadlineRow]> deadlines;
+    in property <[WeakRow]> weak;
+    in property <[TopicRow]> topics;
+
+    in-out property <bool> page-open;
+    in property <int> page-topic;
+    in property <string> page-code;
+    in property <string> page-title;
+    in property <string> page-block;
+    in property <string> page-number;
+    in property <int> page-percent;
+    in property <float> page-progress;
+    in property <string> page-best;
+    in property <int> page-cards;
+    in property <[LessonRow]> page-lessons;
+    in property <[SkillRow]> page-skills;
+
+    in-out property <bool> reader-open;
+    in property <string> reader-code;
+    in property <string> reader-title;
+    in property <Rich> reader-summary;
+    in property <int> reader-minutes;
+    in property <[BlockView]> reader-blocks;
+    in property <bool> reader-read;
+    in property <bool> reader-has-next;
+    in property <string> reader-next;
+    in property <int> reader-scroll-reset;
+
+    in-out property <bool> session-open;
+    in property <int> mode;
+    in property <string> title;
+    in property <int> index;
+    in property <int> total;
+    in property <int> phase;
+    in property <string> ex-topic;
+    in property <string> ex-skill;
+    in property <Rich> statement;
+    in property <int> kind;
+    in property <[Rich]> options;
+    in property <int> selected: -1;
+    in property <int> answer-index: -1;
+    in property <[string]> slots;
+    in property <[string]> slot-labels;
+    in property <[string]> slot-units;
+    in property <bool> sci;
+    in property <int> slot-cols: 1;
+    in property <int> active-slot;
+    in property <[bool]> bits;
+    in property <bool> correct;
+    in property <string> feedback;
+    in property <Rich> solution;
+    in property <Rich> hint;
+    in property <int> hints-used;
+    in property <int> hints-total;
+    in property <bool> retry-note;
+    in property <int> burst;
+    in property <int> shake;
+    in property <string> summary-title;
+    in property <string> summary-grade;
+    in property <Rich> summary-body;
+    in property <string> summary-topic;
+    in property <float> mastery-before;
+    in property <float> mastery-after;
+    in property <bool> summary-great;
+    in property <Rich> card-front;
+    in property <Rich> card-back;
+    in property <bool> card-revealed;
+    in property <int> ai-state;
+    in property <string> ai-prompt;
+    in property <bool> can-sync;
+    in property <bool> sync-busy;
+    in property <bool> sync-ok;
+    in property <string> sync-status;
+
+    in property <[string]> subjects;
+    in property <int> subject-index;
+    in property <string> subject-short;
+    in property <string> subject-name;
+    in property <[Swatch]> modes;
+    in property <int> mode-index;
+    in property <[Swatch]> pens;
+    in property <int> pen-index;
+
+    callback open-topic(int);
+    callback open-lesson(string);
+    callback answer-check(int, int);
+    callback finish-lesson();
+    callback go-next-lesson();
+    callback practice-lesson();
+    callback start-practice(int);
+    callback start-skill(string);
+    callback start-test(int);
+    callback start-cards(int);
+    callback open-method();
+    callback key(string);
+    callback select-slot(int);
+    callback toggle-bit(int);
+    callback choose(int);
+    callback check();
+    callback give-up();
+    callback use-hint();
+    callback next();
+    callback close-session();
+    callback reveal();
+    callback grade(int);
+    callback choose-mode(int);
+    callback choose-subject(int);
+    callback layout(length, length);
+    callback choose-pen(int);
+    callback ask-ai();
+    callback sync-phone();
+    callback sync-done(bool, string);
+}

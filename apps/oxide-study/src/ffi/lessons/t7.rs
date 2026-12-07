@@ -1,0 +1,60 @@
+use crate::subject::Block::*;
+use crate::subject::Lesson;
+
+pub const LESSONS: &[Lesson] = &[
+    Lesson {
+        key: "f6.resistance",
+        topic: 7,
+        title: "Corriente, resistencia y ley de Ohm",
+        summary: "Intensidad, resistividad, asociaciones serie y paralelo, ley de Ohm y potencia.",
+        skills: &["ffi.dc.resistivity", "ffi.dc.req", "ffi.dc.ohm"],
+        blocks: &[
+            Def("Intensidad de corriente", "Carga que atraviesa una sección por unidad de tiempo: $I = (d q)/(d t)$, en amperios (A = C/s). Por convenio, va del borne positivo al negativo por fuera de la fuente."),
+            Def("Resistencia", "Oposición de un material al paso de la corriente: $R = rho L / A$, en ohmios (Ω). $rho$ es la *resistividad* del material (Ω·m)."),
+            P("El cobre tiene $rho = \"1,71\" dot 10^(-8) upright(\"Ω\") dot upright(\"m\")$: es un buen conductor. La resistividad aumenta con la temperatura en los metales."),
+            Math("$ V = I R quad quad P = V I = I^2 R = V^2 / R $"),
+            P("La *ley de Ohm* relaciona tensión, corriente y resistencia. La potencia se disipa en forma de calor (efecto Joule)."),
+            H("Asociaciones"),
+            Math("#table(columns: 3, align: (left, center, left), table.header([], [Equivalente], [Qué comparten]), [Serie], [$R_\"eq\" = R_1 + R_2 + dots$], [la misma corriente], [Paralelo], [$1/R_\"eq\" = 1/R_1 + 1/R_2 + dots$], [la misma tensión])"),
+            Tip("Dos en paralelo: $R_\"eq\" = (R_1 R_2)/(R_1 + R_2)$ («producto partido por suma»). El equivalente en paralelo siempre es *menor* que la menor de las resistencias."),
+            Ex("$10 upright(\"Ω\")$ en serie con ($30 upright(\"Ω\") parallel 60 upright(\"Ω\")$) a $12 upright(\"V\")$", "$ 30 parallel 60 = 1800/90 = 20 upright(\"Ω\") quad R_\"eq\" = 10 + 20 = 30 upright(\"Ω\") $\n$ I = 12/30 = \"0,4\" upright(\"A\") quad P = 12 dot \"0,4\" = \"4,8\" upright(\"W\") $"),
+            Check("Dos resistencias de $100 upright(\"Ω\")$ en paralelo equivalen a…", ["$200 upright(\"Ω\")$", "$50 upright(\"Ω\")$", "$100 upright(\"Ω\")$"], 1, "Producto entre suma: $10000 slash 200 = 50$."),
+            Check("Si se duplica el diámetro de un cable, su resistencia…", ["Se reduce a la mitad", "Se reduce a la cuarta parte", "Se duplica"], 1, "El área va con el cuadrado del diámetro."),
+        ],
+    },
+    Lesson {
+        key: "f6.kirchhoff",
+        topic: 7,
+        title: "Leyes de Kirchhoff",
+        summary: "Ley de nudos y ley de mallas para resolver circuitos con varias fuentes.",
+        skills: &["ffi.dc.node"],
+        blocks: &[
+            P("Cuando un circuito no se reduce a serie y paralelo (por ejemplo, con dos fuentes) se usan las leyes de Kirchhoff."),
+            Def("Ley de nudos", "En cada nudo, la suma de corrientes que entran es igual a la de las que salen: $sum I = 0$. Es la conservación de la carga."),
+            Def("Ley de mallas", "En cada camino cerrado, la suma de subidas de tensión (fuentes) es igual a la de caídas ($I R$): $sum epsilon = sum I R$. Es la conservación de la energía."),
+            H("Cómo se aplican"),
+            P("+ Elige un sentido para cada corriente (si sale negativa, iba al revés).\n+ Escribe la ley de nudos en todos los nudos menos uno.\n+ Escribe la ley de mallas en cada malla independiente.\n+ Resuelve el sistema."),
+            Ex("Tres ramas entre los nudos $A$ y $B$", "Rama 1: $V_1 = 12 upright(\"V\")$ con $R_1 = 4 upright(\"Ω\")$; rama 2: $V_2 = 6 upright(\"V\")$ con $R_2 = 2 upright(\"Ω\")$; rama 3: $R_3 = 4 upright(\"Ω\")$.\n\nCon $V_B = 0$, la ley de nudos en $A$:\n$ (12 - V_A)/4 + (6 - V_A)/2 = V_A / 4 quad => quad V_A = 6 upright(\"V\") $\n$ I_3 = 6/4 = \"1,5\" upright(\"A\"), quad I_1 = \"1,5\" upright(\"A\"), quad I_2 = 0 $"),
+            Tip("Escribir la ley de nudos en función de la tensión de un nudo (método de nudos) suele dar una sola ecuación en lugar de un sistema de tres. Es lo que hace SPICE por dentro."),
+            Check("En un nudo entran $3 upright(\"A\")$ y $2 upright(\"A\")$ y sale una corriente por un tercer cable. ¿Cuánto vale?", ["$1 upright(\"A\")$", "$5 upright(\"A\")$", "$6 upright(\"A\")$"], 1, "Lo que entra sale: $3 + 2$."),
+        ],
+    },
+    Lesson {
+        key: "f6.rc",
+        topic: 7,
+        title: "Condensadores en continua: circuitos RC",
+        summary: "Asociación de condensadores y carga y descarga a través de una resistencia.",
+        skills: &["ffi.dc.rc", "ffi.dc.ceq"],
+        blocks: &[
+            Math("#table(columns: 3, align: (left, center, left), table.header([], [Equivalente], [Qué comparten]), [Paralelo], [$C_\"eq\" = C_1 + C_2 + dots$], [la misma tensión], [Serie], [$1/C_\"eq\" = 1/C_1 + 1/C_2 + dots$], [la misma carga])"),
+            Tip("Los condensadores se asocian *al revés* que las resistencias: en paralelo se suman."),
+            H("Carga de un condensador"),
+            P("Al cerrar el interruptor, el condensador descargado se comporta como un cable: la corriente inicial es $I_0 = V slash R$. A medida que se carga, la tensión en él sube y la corriente baja hasta cero (en continua, un condensador cargado es un *circuito abierto*)."),
+            Math("$ V_C (t) = V (1 - e^(-t slash tau)) quad quad I(t) = V/R e^(-t slash tau) quad quad tau = R C $"),
+            P("Descarga: $V_C (t) = V_0 e^(-t slash tau)$. En $t = tau$ queda el 37 % de la tensión inicial."),
+            Ex("$R = 10 upright(\"kΩ\")$, $C = 100 upright(\"μF\")$, $V = 9 upright(\"V\")$", "$ tau = 10^4 dot 10^(-4) = 1 upright(\"s\") quad I_0 = 9 / 10^4 = \"0,9\" upright(\"mA\") $\nEn $t = 2 upright(\"s\")$: $V_C = 9 (1 - e^(-2)) = \"7,78\" upright(\"V\")$."),
+            Check("Un condensador cargado en un circuito de continua se comporta como…", ["Un cable", "Un circuito abierto", "Una resistencia de $1 upright(\"Ω\")$"], 1, "Cuando está cargado no deja pasar corriente."),
+            Check("Dos condensadores de $4 upright(\"μF\")$ en serie equivalen a…", ["$8 upright(\"μF\")$", "$2 upright(\"μF\")$", "$4 upright(\"μF\")$"], 1, "En serie, producto entre suma: $16 slash 8$."),
+        ],
+    },
+];

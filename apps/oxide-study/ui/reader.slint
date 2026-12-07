@@ -1,0 +1,324 @@
+import { Ink, Anim, Icons, Icon, Paper, Panel, Btn, IconBtn, Tag, Meter, Eyebrow, Serif, Confetti } from "kit.slint";
+import { Study, BlockView, Rich } from "bridge.slint";
+
+component CheckOption inherits Rectangle {
+    in property <Rich> rich;
+    in property <int> index;
+    in property <bool> answered;
+    in property <bool> chosen;
+    in property <bool> right;
+    callback clicked();
+
+    property <color> state: root.answered && root.right ? Ink.good : root.answered && root.chosen ? Ink.bad : Ink.line;
+    height: max(46px, root.rich.h * 1px + 18px);
+    border-radius: 14px;
+    background: root.answered && root.right ? Ink.good.transparentize(0.88) : root.answered && root.chosen ? Ink.bad.transparentize(0.9) : touch.pressed ? Ink.raised : Ink.paper;
+    border-width: root.answered && (root.right || root.chosen) ? 2px : 1px;
+    border-color: root.state;
+    transform-scale: touch.pressed ? 0.97 : 1;
+    animate transform-scale { duration: 360ms; easing: ease-out-back; }
+    animate background, border-color { duration: 220ms; }
+    accessible-role: button;
+
+    Rectangle {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        background: root.answered && (root.right || root.chosen) ? root.state : Ink.raised;
+        Text {
+            text: root.answered && root.right ? "✓" : root.answered && root.chosen ? "✗" : ["A", "B", "C"][root.index];
+            font-family: Ink.math;
+            font-size: 13px;
+            font-weight: 700;
+            color: root.answered && (root.right || root.chosen) ? #ffffff : Ink.soft;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Image {
+        x: 46px;
+        y: (parent.height - self.height) / 2;
+        width: root.width - 56px;
+        height: root.rich.h * 1px;
+        source: root.rich.img;
+        image-fit: fill;
+    }
+    touch := TouchArea {
+        enabled: !root.answered;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component BlockItem inherits Rectangle {
+    in property <BlockView> block;
+    in property <int> index;
+
+    property <int> kind: root.block.kind;
+    property <bool> boxed: root.kind >= 2;
+    property <length> p: root.boxed ? 16px : 0px;
+    property <length> bar: root.kind == 2 ? 4px : 0px;
+    property <length> inner-x: root.p + root.bar;
+    property <string> eyebrow: root.kind == 2 ? "DEFINICIÓN" : root.kind == 4 ? "EJEMPLO RESUELTO" : root.kind == 5 ? "OJO" : root.kind == 6 ? "COMPRUEBA QUE LO ENTIENDES" : "";
+    property <length> eb-h: root.eyebrow == "" ? 0px : 18px;
+    property <bool> answered: root.block.chosen >= 0;
+    property <length> top-gap: root.kind == 0 ? 14px : 0px;
+    property <length> title-y: root.top-gap + root.p + root.eb-h + (root.eb-h > 0 && root.block.title.h > 0 ? 6px : 0px);
+    property <length> title-h: root.block.title.h * 1px;
+    property <length> opts-y: root.title-y + root.title-h + 12px;
+    property <length> oh0: root.block.options.length > 0 ? max(46px, root.block.options[0].h * 1px + 18px) : 0px;
+    property <length> oh1: root.block.options.length > 1 ? max(46px, root.block.options[1].h * 1px + 18px) : 0px;
+    property <length> oh2: root.block.options.length > 2 ? max(46px, root.block.options[2].h * 1px + 18px) : 0px;
+    property <length> opts-h: root.kind == 6 ? root.oh0 + root.oh1 + root.oh2 + 16px : 0px;
+    property <bool> show-body: root.block.body.h > 0 && (root.kind != 6 || root.answered);
+    property <length> verdict-h: root.kind == 6 && root.answered ? 24px : 0px;
+    property <length> body-y: root.kind == 6
+        ? root.opts-y + root.opts-h + 12px + root.verdict-h
+        : root.title-y + root.title-h + (root.title-h > 0 && root.block.body.h > 0 ? 8px : 0px);
+    property <length> body-h: root.show-body ? root.block.body.h * 1px : 0px;
+
+    height: root.body-y + root.body-h + root.p - (root.kind == 6 && !root.answered ? 12px : 0px);
+
+    Rectangle {
+        y: root.top-gap;
+        width: root.width;
+        height: root.height - root.top-gap;
+        border-radius: 18px;
+        background: root.kind == 2 ? Ink.accent.transparentize(0.92)
+            : root.kind == 3 || root.kind == 4 || root.kind == 6 ? Ink.surface
+            : root.kind == 5 ? Ink.marker.transparentize(0.7)
+            : transparent;
+        border-width: root.kind == 3 || root.kind == 4 || root.kind == 6 ? 1px : 0px;
+        border-color: root.kind == 6 ? Ink.accent.transparentize(0.5) : Ink.line;
+        if root.kind == 2: Rectangle {
+            x: 0;
+            width: 4px;
+            height: parent.height;
+            border-top-left-radius: 18px;
+            border-bottom-left-radius: 18px;
+            background: Ink.accent;
+        }
+    }
+
+    Text {
+        x: root.inner-x;
+        y: root.top-gap + root.p;
+        height: root.eb-h;
+        text: root.eyebrow;
+        font-family: Ink.sans;
+        font-weight: 700;
+        font-size: 11px;
+        letter-spacing: 0.8px;
+        color: root.kind == 5 ? Ink.text : Ink.accent;
+    }
+
+    Image {
+        x: root.inner-x;
+        y: root.title-y;
+        width: root.width - root.inner-x - root.p;
+        height: root.title-h;
+        source: root.block.title.img;
+        image-fit: fill;
+    }
+
+    for o[i] in root.block.options: CheckOption {
+        x: root.inner-x;
+        y: root.opts-y + (i == 0 ? 0px : i == 1 ? root.oh0 + 8px : root.oh0 + root.oh1 + 16px);
+        width: root.width - root.inner-x - root.p;
+        height: i == 0 ? root.oh0 : i == 1 ? root.oh1 : root.oh2;
+        rich: o;
+        index: i;
+        answered: root.answered;
+        chosen: root.block.chosen == i;
+        right: root.block.correct == i;
+        clicked => {
+            Study.answer-check(root.index, i);
+        }
+    }
+
+    if root.kind == 6 && root.answered: Text {
+        x: root.inner-x;
+        y: root.opts-y + root.opts-h + 8px;
+        text: root.block.chosen == root.block.correct ? "¡Bien!" : "No exactamente.";
+        font-family: Ink.serif;
+        font-size: 22px;
+        color: root.block.chosen == root.block.correct ? Ink.good : Ink.bad;
+    }
+
+    Image {
+        x: root.inner-x;
+        y: root.body-y;
+        width: root.width - root.inner-x - root.p;
+        height: root.body-h;
+        visible: root.show-body;
+        source: root.block.body.img;
+        image-fit: fill;
+    }
+}
+
+export component ReaderView inherits Rectangle {
+    public function scroll-by(d: length) {
+        flick.content-y = max(min(0px, flick.height - flick.content-height), min(0px, flick.content-y - d));
+    }
+
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    property <bool> open: Study.reader-open;
+    property <length> col-w: min(root.width - 32px, 680px);
+    property <length> scroll-max: max(1px, flick.content-height - flick.height);
+    property <float> progress: clamp(-flick.content-y / root.scroll-max, 0, 1);
+    property <bool> at-end: root.open && flick.content-height > 0 && root.progress > 0.97;
+    property <int> burst;
+
+    changed at-end => {
+        if root.at-end && !Study.reader-read {
+            Study.finish-lesson();
+            root.burst += 1;
+        }
+    }
+    changed col-w => {
+        Study.layout(0px, root.col-w);
+    }
+    init => {
+        Study.layout(0px, root.col-w);
+    }
+    property <int> reset: Study.reader-scroll-reset;
+    changed reset => {
+        flick.content-y = 0;
+    }
+
+    x: root.open ? 0 : root.width;
+    animate x { duration: 480ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    visible: self.x < root.width;
+    clip: true;
+
+    Paper {
+        width: 100%;
+        height: 100%;
+    }
+    TouchArea { }
+
+    HorizontalLayout {
+        x: 8px;
+        y: root.inset-top + 4px;
+        width: root.width - 16px;
+        height: 52px;
+        spacing: 6px;
+        IconBtn {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.back;
+            label: "Volver";
+            clicked => {
+                Study.reader-open = false;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            Eyebrow {
+                text: Study.reader-code + " · " + Study.reader-title;
+                overflow: elide;
+            }
+            Meter {
+                height: 5px;
+                progress: root.progress;
+                tint: Study.reader-read ? Ink.good : Ink.accent;
+            }
+        }
+        Rectangle {
+            width: 12px;
+        }
+    }
+
+    flick := Flickable {
+        y: root.inset-top + 60px;
+        width: root.width;
+        height: root.height - self.y;
+        content-height: col.preferred-height + 30px + root.inset-bottom;
+
+        col := VerticalLayout {
+            x: (root.width - root.col-w) / 2;
+            width: root.col-w;
+            spacing: 16px;
+            alignment: start;
+            padding-top: 6px;
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Tag {
+                    text: Study.reader-code;
+                }
+                Tag {
+                    text: "\{Study.reader-minutes} min de lectura";
+                    tint: Ink.soft;
+                }
+                if Study.reader-read: Tag {
+                    text: "Leída ✓";
+                    tint: Ink.good;
+                }
+            }
+            Text {
+                text: Study.reader-title;
+                wrap: word-wrap;
+                font-family: Ink.serif;
+                font-size: 40px;
+                color: Ink.text;
+            }
+            Image {
+                height: Study.reader-summary.h * 1px;
+                source: Study.reader-summary.img;
+                image-fit: fill;
+            }
+
+            for b[i] in Study.reader-blocks: BlockItem {
+                width: root.col-w;
+                block: b;
+                index: i;
+            }
+
+            Panel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Serif {
+                        text: "¿Lo tienes?";
+                        font-size: 30px;
+                    }
+                    Text {
+                        text: "Ahora ponlo en práctica: los ejercicios de esta lección se corrigen al momento y te enseñan la solución paso a paso.";
+                        wrap: word-wrap;
+                        font-family: Ink.sans;
+                        font-size: 15px;
+                        color: Ink.soft;
+                    }
+                    Btn {
+                        icon: Icons.pencil;
+                        text: "Practicar esta lección";
+                        clicked => {
+                            Study.practice-lesson();
+                        }
+                    }
+                    if Study.reader-has-next: Btn {
+                        kind: 2;
+                        icon: Icons.arrow;
+                        text: "Siguiente: " + Study.reader-next;
+                        clicked => {
+                            Study.go-next-lesson();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Confetti {
+        width: 100%;
+        height: 100%;
+        fire: root.burst;
+    }
+}

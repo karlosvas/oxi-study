@@ -1,0 +1,241 @@
+import { Ink, Anim, Icons, Icon, Paper, IconBtn, Eyebrow, TabBar } from "kit.slint";
+import { Study, TopicRow, SkillRow, LessonRow, WeakRow, DeadlineRow, Rich, BlockView, Swatch } from "bridge.slint";
+import { HoyPage } from "hoy.slint";
+import { TemasPage, TopicPage, SettingsSheet } from "temas.slint";
+import { SessionView } from "session.slint";
+import { ReaderView } from "reader.slint";
+
+export { Ink, Anim, Study }
+export { TopicRow, SkillRow, LessonRow, WeakRow, DeadlineRow, Rich, BlockView, Swatch }
+
+export component AppWindow inherits Window {
+    title: "oxide::study";
+    background: Ink.paper;
+    default-font-family: Ink.sans;
+    preferred-width: 412px;
+    preferred-height: 915px;
+
+    in property <string> date-label;
+    in-out property <int> tab: 0;
+    property <bool> settings-open;
+
+    property <length> inset-top: max(self.safe-area-insets.top, 0px);
+    property <length> inset-bottom: max(self.safe-area-insets.bottom, 0px);
+    property <length> inset-left: max(self.safe-area-insets.left, 0px);
+    property <length> inset-right: max(self.safe-area-insets.right, 0px);
+    property <bool> wide: self.width > self.height;
+    property <length> header-h: 60px;
+    property <length> content-top: root.inset-top + root.header-h;
+    property <length> bar-h: 66px + root.inset-bottom;
+
+    init => {
+        keys.focus();
+    }
+
+    function scroll(d: length) {
+        if Study.session-open {
+            session.scroll-by(d);
+        } else if Study.reader-open {
+            reader.scroll-by(d);
+        } else if Study.page-open {
+            topic.scroll-by(d);
+        } else if root.tab == 0 {
+            hoy.scroll-by(d);
+        } else {
+            temas.scroll-by(d);
+        }
+    }
+
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if event.text == Key.Back || event.text == Key.Escape {
+                if Study.reader-open {
+                    Study.reader-open = false;
+                    return accept;
+                }
+                if Study.session-open {
+                    Study.close-session();
+                    keys.focus();
+                    return accept;
+                }
+                if root.settings-open {
+                    root.settings-open = false;
+                    return accept;
+                }
+                if Study.page-open {
+                    Study.page-open = false;
+                    return accept;
+                }
+                if root.tab != 0 {
+                    root.tab = 0;
+                    return accept;
+                }
+            }
+            if event.text == Key.UpArrow || event.text == Key.DownArrow || event.text == Key.PageUp || event.text == Key.PageDown {
+                root.scroll(event.text == Key.UpArrow ? -80px : event.text == Key.DownArrow ? 80px : event.text == Key.PageUp ? -0.8 * root.height : 0.8 * root.height);
+                return accept;
+            }
+            return reject;
+        }
+
+        Paper {
+            width: 100%;
+            height: 100%;
+        }
+
+        hoy := HoyPage {
+            x: root.inset-left + (root.tab == 0 ? 0 : -48px);
+            y: root.content-top;
+            width: root.width - root.inset-left - root.inset-right;
+            height: root.height - self.y;
+            wide: root.wide;
+            bottom-space: root.bar-h + 28px;
+            opacity: root.tab == 0 ? 1 : 0;
+            visible: self.opacity > 0.01;
+            animate x { duration: 460ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            animate opacity { duration: 260ms; easing: ease-out-quad; }
+        }
+
+        temas := TemasPage {
+            x: root.inset-left + (root.tab == 1 ? 0 : 48px);
+            y: root.content-top;
+            width: root.width - root.inset-left - root.inset-right;
+            height: root.height - self.y;
+            wide: root.wide;
+            bottom-space: root.bar-h + 28px;
+            opacity: root.tab == 1 ? 1 : 0;
+            visible: self.opacity > 0.01;
+            animate x { duration: 460ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            animate opacity { duration: 260ms; easing: ease-out-quad; }
+        }
+
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.content-top;
+            background: Ink.paper;
+            HorizontalLayout {
+                x: root.inset-left + 18px;
+                y: root.inset-top + 6px;
+                width: root.width - root.inset-left - root.inset-right - 28px;
+                height: root.header-h - 8px;
+                spacing: 2px;
+                Text {
+                    text: "study";
+                    font-family: Ink.serif;
+                    font-italic: true;
+                    font-size: 32px;
+                    color: Ink.text;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: ".";
+                    font-family: Ink.serif;
+                    font-size: 32px;
+                    color: Ink.accent;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 10px;
+                }
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 30px;
+                    width: chip-row.preferred-width + 22px;
+                    border-radius: 15px;
+                    background: chip-touch.pressed ? Ink.raised : Ink.accent.transparentize(0.88);
+                    animate background { duration: 150ms; }
+                    accessible-role: button;
+                    accessible-label: "Cambiar de asignatura";
+                    chip-row := HorizontalLayout {
+                        x: 12px;
+                        spacing: 4px;
+                        Text {
+                            text: Study.subject-short;
+                            font-family: Ink.sans;
+                            font-weight: 500;
+                            font-size: 13px;
+                            color: Ink.accent;
+                            vertical-alignment: center;
+                        }
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            d: "M7 10 L12 15 L17 10";
+                            tint: Ink.accent;
+                            size: 16px;
+                        }
+                    }
+                    chip-touch := TouchArea {
+                        clicked => {
+                            root.settings-open = true;
+                        }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                Eyebrow {
+                    text: root.date-label;
+                }
+                IconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.sliders;
+                    label: "Ajustes";
+                    clicked => {
+                        root.settings-open = true;
+                    }
+                }
+            }
+        }
+
+        TabBar {
+            x: 0;
+            y: root.height - self.height;
+            width: root.width;
+            bottom-inset: root.inset-bottom;
+            current <=> root.tab;
+            practice => {
+                Study.start-practice(0);
+            }
+        }
+
+        topic := TopicPage {
+            y: 0;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+        }
+
+        SettingsSheet {
+            y: 0;
+            width: root.width;
+            height: root.height;
+            open: root.settings-open;
+            top-inset: root.inset-top;
+            bottom-inset: root.inset-bottom;
+            dismiss => {
+                root.settings-open = false;
+            }
+        }
+
+        session := SessionView {
+            y: 0;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+        }
+
+        reader := ReaderView {
+            y: 0;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+        }
+    }
+}

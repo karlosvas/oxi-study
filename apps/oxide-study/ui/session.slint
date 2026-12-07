@@ -1,0 +1,864 @@
+import { Ink, Anim, Icons, Icon, Paper, Panel, Btn, IconBtn, Tag, Meter, Eyebrow, Serif, Confetti, Ripple } from "kit.slint";
+import { Study, Rich } from "bridge.slint";
+
+component Slot inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    in property <string> unit;
+    in property <bool> active;
+    in property <bool> on;
+    in property <bool> bit-mode;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <bool> blink;
+    border-radius: 14px;
+    background: root.bit-mode && root.on ? Ink.accent : Ink.surface;
+    border-width: root.active ? 2px : 1px;
+    border-color: root.active ? Ink.accent : Ink.line;
+    transform-scale: touch.pressed ? 0.93 : 1;
+    animate transform-scale { duration: 360ms; easing: ease-out-back; }
+    animate background, border-color { duration: 180ms; }
+    accessible-role: button;
+    accessible-label: root.label + " " + root.text;
+
+    Timer {
+        interval: 530ms;
+        running: root.active;
+        triggered => {
+            root.blink = !root.blink;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 4px;
+        alignment: center;
+        if root.label != "": Text {
+            text: root.label + " =";
+            font-family: Ink.serif;
+            font-italic: true;
+            font-size: 18px;
+            color: Ink.soft;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.text;
+            font-family: Ink.mono;
+            font-size: 18px;
+            color: root.bit-mode && root.on ? Ink.on-accent : root.bit-mode ? Ink.faint : Ink.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.active: Rectangle {
+            width: 2px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            background: Ink.accent;
+            opacity: root.blink ? 0 : 1;
+        }
+        if root.unit != "": Text {
+            text: root.unit;
+            font-family: Ink.sans;
+            font-size: 13px;
+            color: Ink.soft;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component OptionCard inherits Rectangle {
+    in property <Rich> rich;
+    in property <int> index;
+    in property <bool> selected;
+    in property <bool> reveal;
+    in property <bool> is-answer;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> state: root.reveal && root.is-answer ? Ink.good : root.reveal && root.selected ? Ink.bad : root.selected ? Ink.accent : Ink.line;
+    height: max(56px, root.rich.h * 1px + 24px);
+    border-radius: 18px;
+    background: root.reveal && root.is-answer ? Ink.good.transparentize(0.88) : root.reveal && root.selected ? Ink.bad.transparentize(0.9) : root.selected ? Ink.accent.transparentize(0.92) : Ink.surface;
+    border-width: root.selected || (root.reveal && root.is-answer) ? 2px : 1px;
+    border-color: root.state;
+    transform-scale: touch.pressed ? 0.975 : 1;
+    animate transform-scale { duration: 380ms; easing: ease-out-back; }
+    animate background, border-color { duration: 220ms; }
+    accessible-role: button;
+    accessible-checked: root.selected;
+
+    ripple := Ripple {
+        width: 100%;
+        height: 100%;
+        border-radius: root.border-radius;
+    }
+
+    Rectangle {
+        x: 14px;
+        y: (parent.height - self.height) / 2;
+        width: 30px;
+        height: 30px;
+        border-radius: 15px;
+        background: root.selected || (root.reveal && root.is-answer) ? root.state : Ink.raised;
+        animate background { duration: 220ms; }
+        Text {
+            text: root.reveal && root.is-answer ? "✓" : root.reveal && root.selected ? "✗" : ["A", "B", "C", "D", "E"][root.index];
+            font-family: root.reveal ? Ink.math : Ink.sans;
+            font-weight: 700;
+            font-size: 14px;
+            color: root.selected || (root.reveal && root.is-answer) ? Ink.on-accent : Ink.soft;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Image {
+        x: 58px;
+        y: (parent.height - self.height) / 2;
+        width: root.width - 76px;
+        height: root.rich.h * 1px;
+        source: root.rich.img;
+        image-fit: fill;
+        opacity: root.reveal && !root.is-answer && !root.selected ? 0.55 : 1;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                ripple.start(self.mouse-x, self.mouse-y);
+            }
+        }
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> key;
+    in property <bool> strong;
+    callback pressed(string);
+
+    height: 50px;
+    border-radius: 14px;
+    background: touch.pressed ? Ink.raised : Ink.surface;
+    border-width: 1px;
+    border-color: Ink.line;
+    transform-scale: touch.pressed ? 0.9 : 1;
+    animate transform-scale { duration: 300ms; easing: ease-out-back; }
+    animate background { duration: 90ms; }
+    accessible-role: button;
+    accessible-label: root.key;
+    accessible-action-default => {
+        root.pressed(root.key);
+    }
+    if root.icon == "": Text {
+        text: root.text;
+        font-family: Ink.mono;
+        font-size: 21px;
+        color: root.strong ? Ink.accent : Ink.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.icon != "": Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        d: root.icon;
+        tint: Ink.accent;
+    }
+    touch := TouchArea {
+        clicked => {
+            root.pressed(root.key);
+        }
+    }
+}
+
+component Keypad inherits GridLayout {
+    in property <bool> sci;
+    callback pressed(string);
+    spacing: 6px;
+    Row {
+        KeyCap { text: "7"; key: "7"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "8"; key: "8"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "9"; key: "9"; pressed(k) => { root.pressed(k); } }
+        KeyCap { icon: Icons.backspace; key: "del"; pressed(k) => { root.pressed(k); } }
+    }
+    Row {
+        KeyCap { text: "4"; key: "4"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "5"; key: "5"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "6"; key: "6"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: root.sci ? "·10ⁿ" : "/"; key: root.sci ? "exp" : "/"; strong: true; pressed(k) => { root.pressed(k); } }
+    }
+    Row {
+        KeyCap { text: "1"; key: "1"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "2"; key: "2"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "3"; key: "3"; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "−"; key: "-"; strong: true; pressed(k) => { root.pressed(k); } }
+    }
+    Row {
+        KeyCap { text: ","; key: ","; pressed(k) => { root.pressed(k); } }
+        KeyCap { text: "0"; key: "0"; pressed(k) => { root.pressed(k); } }
+        KeyCap { icon: Icons.back; key: "prev"; pressed(k) => { root.pressed(k); } }
+        KeyCap { icon: Icons.chevron; key: "next"; pressed(k) => { root.pressed(k); } }
+    }
+}
+
+export component FlipCard inherits Rectangle {
+    in property <Rich> front;
+    in property <Rich> back;
+    in property <bool> flipped;
+    in property <string> tag;
+    callback tapped();
+
+    property <float> p: root.flipped ? 1 : 0;
+    animate p { duration: 560ms; easing: cubic-bezier(0.45, 0, 0.2, 1); }
+    property <bool> back-side: root.p > 0.5;
+    property <float> bend: sin(root.p * 180deg);
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 26px;
+        background: root.back-side ? Ink.surface : Ink.accent;
+        border-width: 1px;
+        border-color: root.back-side ? Ink.line : Ink.accent;
+        drop-shadow-blur: 18px + 26px * root.bend;
+        drop-shadow-offset-y: 6px + 10px * root.bend;
+        drop-shadow-color: Ink.shadow;
+        transform-scale-x: max(0.002, abs(cos(root.p * 180deg)));
+        transform-scale-y: 1 + 0.05 * root.bend;
+        clip: true;
+
+        Text {
+            x: 24px;
+            y: 22px;
+            text: root.back-side ? "Respuesta" : root.tag;
+            font-family: Ink.sans;
+            font-weight: 500;
+            font-size: 12px;
+            letter-spacing: 0.6px;
+            color: root.back-side ? Ink.soft : Ink.on-accent.transparentize(0.25);
+        }
+        Image {
+            x: 24px;
+            width: parent.width - 48px;
+            height: (root.back-side ? root.back.h : root.front.h) * 1px;
+            y: max(48px, (parent.height - self.height) / 2);
+            source: root.back-side ? root.back.img : root.front.img;
+            image-fit: fill;
+        }
+        Text {
+            y: parent.height - 40px;
+            width: parent.width;
+            text: root.back-side ? "¿Qué tal la sabías?" : "Toca para girar";
+            font-family: Ink.sans;
+            font-size: 12px;
+            color: root.back-side ? Ink.faint : Ink.on-accent.transparentize(0.35);
+            horizontal-alignment: center;
+        }
+    }
+    TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+}
+
+component SummaryMeter inherits VerticalLayout {
+    in property <string> label;
+    in property <float> before;
+    in property <float> after;
+    spacing: 8px;
+    HorizontalLayout {
+        Eyebrow {
+            horizontal-stretch: 1;
+            text: root.label;
+        }
+        Text {
+            text: "\{Math.round(root.before * 100)}% → \{Math.round(root.after * 100)}%";
+            font-family: Ink.sans;
+            font-weight: 700;
+            font-size: 13px;
+            color: root.after >= root.before ? Ink.good : Ink.bad;
+        }
+    }
+    Rectangle {
+        height: 10px;
+        border-radius: 5px;
+        background: Ink.raised;
+        Rectangle {
+            x: 0;
+            height: 100%;
+            border-radius: 5px;
+            width: parent.width * clamp(max(root.before, root.after), 0, 1);
+            background: root.after >= root.before ? Ink.good.transparentize(0.6) : Ink.bad.transparentize(0.6);
+        }
+        Rectangle {
+            x: 0;
+            height: 100%;
+            border-radius: 5px;
+            width: parent.width * clamp(min(root.before, root.after), 0, 1);
+            background: Ink.accent;
+        }
+    }
+}
+
+export component SessionView inherits Rectangle {
+    public function scroll-by(d: length) {
+        flick.content-y = max(min(0px, flick.height - flick.content-height), min(0px, flick.content-y - d));
+    }
+
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    in property <length> panel-max-width: 640px;
+
+    property <bool> open: Study.session-open;
+    property <length> panel-w: min(root.width, root.panel-max-width);
+    property <length> panel-x: (root.width - root.panel-w) / 2;
+    property <length> pad: 18px;
+    property <length> bar-h: 56px;
+    property <bool> exercise: Study.mode < 2 && Study.phase < 2;
+    property <bool> keypad-shown: Study.mode == 0 && Study.kind == 0 && Study.phase == 0;
+    property <length> actions-h: 52px;
+    property <bool> ai-row: Study.mode == 0 && Study.phase == 1 && !Study.correct;
+    property <length> bottom-h: (root.keypad-shown ? keypad.preferred-height + 12px : 0px) + (root.ai-row ? root.actions-h + 12px : 0px) + root.actions-h + 26px + root.inset-bottom;
+    property <int> cols: max(1, Study.slot-cols);
+    property <length> gap: 8px;
+    property <length> body-w: root.panel-w - 2 * root.pad;
+    property <length> slot-w: Study.slot-labels.length > 0
+        ? (root.body-w - (root.cols - 1) * root.gap) / root.cols
+        : min(Study.kind == 2 ? 56px : 96px, (root.body-w - (root.cols - 1) * root.gap) / root.cols);
+    property <length> slot-h: Study.kind == 2 ? 50px : 54px;
+    property <int> slot-count: Study.kind == 2 ? Study.bits.length : Study.slots.length;
+    property <int> slot-rows: Math.ceil(root.slot-count / root.cols);
+    property <Rich> body-rich: Study.phase == 2 ? Study.summary-body : Study.solution;
+    property <bool> has-body: (Study.phase == 2 || (Study.mode < 2 && Study.phase == 1)) && root.body-rich.h > 0;
+    changed body-w => {
+        Study.layout(root.body-w, 0px);
+    }
+    init => {
+        Study.layout(root.body-w, 0px);
+    }
+
+    property <float> enter: 1;
+    property <bool> enter-jump;
+    property <bool> enter-arm;
+    animate enter { duration: root.enter-jump ? 0ms : 460ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    property <int> step: Study.index;
+    changed step => {
+        root.enter-jump = true;
+        root.enter = 0;
+        root.enter-arm = true;
+        flick.content-y = 0;
+    }
+    property <int> phase-now: Study.phase;
+    changed phase-now => {
+        flick.content-y = 0;
+    }
+    Timer {
+        interval: 20ms;
+        running: root.enter-arm;
+        triggered => {
+            root.enter-arm = false;
+            root.enter-jump = false;
+            root.enter = 1;
+        }
+    }
+
+    property <length> shake-x;
+    property <int> shake-i: 7;
+    animate shake-x { duration: 55ms; }
+    property <int> shake-now: Study.shake;
+    changed shake-now => {
+        root.shake-i = 0;
+    }
+    Timer {
+        interval: 60ms;
+        running: root.shake-i < 7;
+        triggered => {
+            root.shake-x = [14px, -12px, 9px, -6px, 3px, 0px, 0px][root.shake-i];
+            root.shake-i += 1;
+        }
+    }
+
+    opacity: root.open ? 1 : 0;
+    visible: self.opacity > 0.01;
+    animate opacity { duration: 260ms; easing: ease-out-quad; }
+    changed open => {
+        if root.open {
+            scope.focus();
+        }
+    }
+
+    Paper {
+        width: 100%;
+        height: 100%;
+    }
+    TouchArea { }
+
+    scope := FocusScope {
+        enabled: root.open;
+        key-pressed(e) => {
+            if !root.open {
+                return reject;
+            }
+            if e.text == Key.Return {
+                if Study.mode == 2 {
+                    if Study.phase == 2 {
+                        Study.close-session();
+                    } else if !Study.card-revealed {
+                        Study.reveal();
+                    } else {
+                        Study.grade(1);
+                    }
+                } else if Study.phase == 0 {
+                    Study.check();
+                } else if Study.phase == 1 {
+                    Study.next();
+                } else {
+                    Study.close-session();
+                }
+                return accept;
+            }
+            if root.keypad-shown {
+                if e.text == Key.Backspace {
+                    Study.key("del");
+                    return accept;
+                }
+                if e.text == Key.Tab || e.text == Key.RightArrow {
+                    Study.key("next");
+                    return accept;
+                }
+                if e.text == Key.LeftArrow {
+                    Study.key("prev");
+                    return accept;
+                }
+                if e.text == "-" || e.text == "/" || e.text == "," || e.text == "." || (e.text.character-count == 1 && e.text.is-float()) {
+                    Study.key(e.text == "." ? "," : e.text);
+                    return accept;
+                }
+            }
+            if Study.kind == 1 && Study.phase == 0 && Study.mode < 2 && e.text.character-count == 1 && e.text.is-float() && e.text.to-float() >= 1 && e.text.to-float() <= Study.options.length {
+                Study.choose(e.text.to-float() - 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    top := HorizontalLayout {
+        x: root.panel-x + 8px;
+        y: root.inset-top + 4px;
+        width: root.panel-w - 16px;
+        height: root.bar-h;
+        spacing: 4px;
+        IconBtn {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.close;
+            label: "Cerrar";
+            clicked => {
+                Study.close-session();
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            HorizontalLayout {
+                Eyebrow {
+                    horizontal-stretch: 1;
+                    text: Study.title;
+                    color: Ink.text;
+                    overflow: elide;
+                }
+                Eyebrow {
+                    text: Study.phase == 2 || Study.total == 0 ? "" : "\{Study.index + 1} de \{Study.total}";
+                }
+            }
+            Meter {
+                height: 6px;
+                progress: Study.total > 0 ? (Study.index + (Study.phase > 0 ? 1 : 0)) / Study.total : 1;
+            }
+        }
+        if Study.mode == 0 && Study.phase < 2: IconBtn {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.book-open;
+            label: "Ver la lección";
+            tint: Ink.accent;
+            clicked => {
+                Study.open-method();
+            }
+        }
+        if Study.mode != 0 || Study.phase == 2: Rectangle {
+            width: 8px;
+        }
+    }
+
+    flick := Flickable {
+        x: root.panel-x + (1 - root.enter) * 36px + root.shake-x;
+        y: top.y + root.bar-h + 10px;
+        width: root.panel-w;
+        height: max(0px, root.height - self.y - root.bottom-h);
+        content-height: max(self.height, body.preferred-height + 90px);
+        opacity: root.enter;
+
+        body := VerticalLayout {
+            x: root.pad;
+            y: 0;
+            width: root.body-w;
+            height: self.preferred-height;
+            spacing: 16px;
+            alignment: start;
+            padding-top: 8px;
+
+            if Study.phase < 2: HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Tag {
+                    text: Study.ex-topic;
+                }
+                Eyebrow {
+                    horizontal-stretch: 1;
+                    text: Study.ex-skill;
+                    overflow: elide;
+                }
+            }
+
+            if Study.mode == 2 && Study.phase < 2: FlipCard {
+                height: min(440px, max(320px, flick.height - 90px));
+                front: Study.card-front;
+                back: Study.card-back;
+                flipped: Study.card-revealed;
+                tag: Study.ex-skill;
+                tapped => {
+                    if !Study.card-revealed {
+                        Study.reveal();
+                    }
+                }
+            }
+
+            if Study.phase == 2: VerticalLayout {
+                spacing: 4px;
+                alignment: start;
+                Eyebrow {
+                    text: Study.mode == 2 ? "TARJETAS REPASADAS" : "TU NOTA";
+                }
+                Text {
+                    text: Study.summary-grade;
+                    font-family: Ink.serif;
+                    font-size: 96px;
+                    color: Study.summary-great ? Ink.accent : Ink.text;
+                }
+            }
+
+            if Study.phase == 2: Text {
+                text: Study.summary-title;
+                font-family: Ink.serif;
+                font-size: 28px;
+                color: Ink.text;
+            }
+
+            if root.exercise: Image {
+                height: Study.statement.h * 1px;
+                source: Study.statement.img;
+                image-fit: fill;
+            }
+
+            if root.exercise && (Study.kind == 0 || Study.kind == 2) && Study.mode == 0: Rectangle {
+                height: root.slot-rows * (root.slot-h + root.gap) - root.gap;
+                for s[i] in Study.kind == 2 ? Study.bits.length : Study.slots.length: Slot {
+                    x: Math.mod(i, root.cols) * (root.slot-w + root.gap);
+                    y: Math.floor(i / root.cols) * (root.slot-h + root.gap);
+                    width: root.slot-w;
+                    height: root.slot-h;
+                    bit-mode: Study.kind == 2;
+                    on: Study.kind == 2 && Study.bits[i];
+                    text: Study.kind == 2 ? (Study.bits[i] ? "1" : "0") : Study.slots[i];
+                    label: i < Study.slot-labels.length ? Study.slot-labels[i] : "";
+                    unit: i < Study.slot-units.length ? Study.slot-units[i] : "";
+                    active: Study.kind == 0 && Study.phase == 0 && i == Study.active-slot;
+                    enabled: Study.phase == 0;
+                    clicked => {
+                        if Study.kind == 2 {
+                            Study.toggle-bit(i);
+                        } else {
+                            Study.select-slot(i);
+                        }
+                    }
+                }
+            }
+
+            if root.exercise && Study.kind == 1: VerticalLayout {
+                spacing: 10px;
+                for o[i] in Study.options: OptionCard {
+                    rich: o;
+                    index: i;
+                    selected: i == Study.selected;
+                    reveal: Study.phase == 1;
+                    is-answer: i == Study.answer-index;
+                    enabled: Study.phase == 0;
+                    clicked => {
+                        Study.choose(i);
+                    }
+                }
+            }
+
+            Rectangle {
+                height: Study.hint.h <= 0 || !root.exercise ? 0px : hint-row.preferred-height;
+                clip: true;
+                border-radius: 18px;
+                background: Ink.marker.transparentize(0.72);
+                hint-row := HorizontalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    Icon {
+                        d: Icons.bulb;
+                        tint: Ink.text;
+                        size: 20px;
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        Eyebrow {
+                            text: "PISTA \{Study.hints-used} DE \{Study.hints-total}";
+                            color: Ink.text;
+                        }
+                        Image {
+                            height: Study.hint.h * 1px;
+                            source: Study.hint.img;
+                            image-fit: fill;
+                        }
+                    }
+                }
+            }
+
+            if Study.phase == 2 && Study.mode == 0: SummaryMeter {
+                label: "DOMINIO · " + Study.summary-topic;
+                before: Study.mastery-before;
+                after: Study.mastery-after;
+            }
+
+            if root.has-body: Rectangle {
+                height: root.body-rich.h * 1px + 32px;
+                background: Ink.surface;
+                border-radius: 20px;
+                border-width: 1px;
+                border-color: Ink.line;
+                Image {
+                    x: 16px;
+                    y: 16px;
+                    width: parent.width - 32px;
+                    height: root.body-rich.h * 1px;
+                    source: root.body-rich.img;
+                    image-fit: fill;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        property <bool> shown: Study.mode == 0 && Study.phase == 1;
+        x: root.panel-x + root.pad;
+        width: root.body-w;
+        height: 64px;
+        y: self.shown ? root.height - root.bottom-h - self.height - 6px : root.height + 10px;
+        animate y { duration: 520ms; easing: cubic-bezier(0.2, 1.3, 0.4, 1); }
+        border-radius: 18px;
+        background: Study.correct ? Ink.good : Ink.bad;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: Ink.shadow;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 34px;
+                height: 34px;
+                border-radius: 17px;
+                background: #ffffff33;
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    d: Study.correct ? Icons.check : Icons.close;
+                    tint: #ffffff;
+                    size: 20px;
+                    weight: 2.6px;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: Study.feedback;
+                    font-family: Ink.serif;
+                    font-size: 24px;
+                    color: #ffffff;
+                }
+                if Study.retry-note: Text {
+                    text: "Te lo volveré a poner al final";
+                    font-family: Ink.sans;
+                    font-size: 12px;
+                    color: #ffffffcc;
+                }
+            }
+        }
+    }
+
+    VerticalLayout {
+        x: root.panel-x + root.pad;
+        y: root.height - root.bottom-h;
+        width: root.body-w;
+        height: root.bottom-h;
+        padding-top: 10px;
+        padding-bottom: root.inset-bottom + 16px;
+        spacing: 12px;
+
+        keypad := VerticalLayout {
+            visible: root.keypad-shown;
+            height: root.keypad-shown ? self.preferred-height : 0px;
+            Keypad {
+                sci: Study.sci;
+                pressed(k) => {
+                    Study.key(k);
+                }
+            }
+        }
+
+        if root.ai-row: Btn {
+            kind: 2;
+            icon: Icons.sparkle;
+            text: Study.ai-state == 1 ? "Enviada a Claude · también está copiada" : Study.ai-state == 3 ? "Copiada · abre Claude y pégala" : "Pregúntale a Claude por qué";
+            font-size: Study.ai-state == 0 ? 15px : 13.5px;
+            clicked => {
+                clip.select-all();
+                clip.copy();
+                Study.ask-ai();
+            }
+        }
+
+        HorizontalLayout {
+            height: root.actions-h;
+            spacing: 12px;
+
+            if Study.mode == 0 && Study.phase == 0: Btn {
+                kind: 1;
+                icon: Icons.bulb;
+                text: Study.hints-total == 0 ? "" : "Pista";
+                enabled: Study.hints-used < Study.hints-total;
+                clicked => {
+                    Study.use-hint();
+                }
+            }
+            if Study.mode == 0 && Study.phase == 0: Btn {
+                kind: 2;
+                text: "No lo sé";
+                clicked => {
+                    Study.give-up();
+                }
+            }
+            if Study.mode == 0 && Study.phase == 0: Btn {
+                horizontal-stretch: 1;
+                text: "Comprobar";
+                enabled: Study.kind != 1 || Study.selected >= 0;
+                clicked => {
+                    Study.check();
+                }
+            }
+            if Study.mode == 1 && Study.phase == 0: Btn {
+                horizontal-stretch: 1;
+                text: Study.index + 1 == Study.total ? "Terminar" : "Siguiente";
+                icon: Study.index + 1 == Study.total ? Icons.check : Icons.arrow;
+                enabled: Study.selected >= 0;
+                clicked => {
+                    Study.check();
+                }
+            }
+            if Study.mode == 0 && Study.phase == 1 && !Study.correct: Btn {
+                kind: 1;
+                icon: Icons.book-open;
+                text: "Lección";
+                clicked => {
+                    Study.open-method();
+                }
+            }
+            if Study.mode == 0 && Study.phase == 1: Btn {
+                horizontal-stretch: 1;
+                text: Study.index + 1 == Study.total ? "Ver resumen" : "Siguiente";
+                icon: Icons.arrow;
+                clicked => {
+                    Study.next();
+                }
+            }
+            if Study.mode == 2 && Study.phase < 2 && !Study.card-revealed: Btn {
+                horizontal-stretch: 1;
+                text: "Girar tarjeta";
+                icon: Icons.refresh;
+                clicked => {
+                    Study.reveal();
+                }
+            }
+            if Study.mode == 2 && Study.phase < 2 && Study.card-revealed: Btn {
+                width: (root.body-w - 16px) / 3;
+                kind: 2;
+                text: "Otra vez";
+                clicked => {
+                    Study.grade(0);
+                }
+            }
+            if Study.mode == 2 && Study.phase < 2 && Study.card-revealed: Btn {
+                width: (root.body-w - 16px) / 3;
+                text: "Bien";
+                clicked => {
+                    Study.grade(1);
+                }
+            }
+            if Study.mode == 2 && Study.phase < 2 && Study.card-revealed: Btn {
+                width: (root.body-w - 16px) / 3;
+                kind: 1;
+                text: "Fácil";
+                clicked => {
+                    Study.grade(2);
+                }
+            }
+            if Study.phase == 2: Btn {
+                kind: 2;
+                icon: Icons.refresh;
+                text: "Otra ronda";
+                clicked => {
+                    Study.next();
+                }
+            }
+            if Study.phase == 2: Btn {
+                horizontal-stretch: 1;
+                text: "Terminar";
+                clicked => {
+                    Study.close-session();
+                }
+            }
+        }
+    }
+
+    clip := TextInput {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        text: Study.ai-prompt;
+    }
+
+    Confetti {
+        width: 100%;
+        height: 100%;
+        fire: Study.burst;
+    }
+}

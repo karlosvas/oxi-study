@@ -1,0 +1,551 @@
+import { Ink, Anim, Icons, Icon, Paper, Panel, Btn, IconBtn, Tag, Meter, Arc, Eyebrow, Body, Serif, BottomSheet } from "kit.slint";
+import { Study, Swatch } from "bridge.slint";
+
+export component TemasPage inherits Flickable {
+    public function scroll-by(d: length) {
+        root.content-y = max(min(0px, root.height - root.content-height), min(0px, root.content-y - d));
+    }
+
+    in property <length> bottom-space;
+    in property <bool> wide;
+
+    property <length> pad: 16px;
+    property <length> list-width: min(root.width - 2 * root.pad, 720px);
+
+    content-width: root.width;
+    content-height: max(root.height, list.y + list.height + root.bottom-space);
+
+    list := VerticalLayout {
+        x: (root.width - root.list-width) / 2;
+        y: 8px;
+        width: root.list-width;
+        height: self.preferred-height;
+        spacing: 10px;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: 2px;
+            padding-bottom: 6px;
+            Serif {
+                text: "Temario";
+                font-size: 38px;
+            }
+            Eyebrow {
+                text: Study.subject-name + " · \{Study.topics.length} TEMAS";
+                overflow: elide;
+            }
+        }
+
+        for t[i] in Study.topics: Panel {
+            height: 96px;
+            delay: i * 40ms;
+            opacity: t.seen ? 1 : 0.62;
+            border-color: t.current ? Ink.accent : Ink.line;
+            border-width: t.current ? 1.5px : 1px;
+            accessible-role: button;
+            accessible-label: "Tema " + t.number + ": " + t.name;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 14px;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 52px;
+                    height: 52px;
+                    border-radius: 16px;
+                    background: t.current ? Ink.accent : Ink.raised;
+                    Text {
+                        text: t.number;
+                        font-family: Ink.serif;
+                        font-size: 30px;
+                        color: t.current ? Ink.on-accent : Ink.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: t.name;
+                            font-family: Ink.sans;
+                            font-weight: 500;
+                            font-size: 16px;
+                            color: Ink.text;
+                            overflow: elide;
+                        }
+                        if t.current: Tag {
+                            text: "Esta semana";
+                        }
+                    }
+                    Text {
+                        text: "\{t.lessons-done}/\{t.lessons-total} lecciones · dominio \{t.percent}%";
+                        font-family: Ink.sans;
+                        font-size: 12px;
+                        color: Ink.soft;
+                        overflow: elide;
+                    }
+                    Meter {
+                        height: 6px;
+                        progress: t.progress;
+                        delay: i * 50ms;
+                    }
+                }
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    d: Icons.chevron;
+                    tint: Ink.faint;
+                    size: 18px;
+                }
+            }
+            TouchArea {
+                clicked => {
+                    Study.open-topic(t.n);
+                }
+            }
+        }
+    }
+}
+
+component SectionTitle inherits HorizontalLayout {
+    in property <string> number;
+    in property <string> text;
+    spacing: 10px;
+    padding-top: 10px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        background: Ink.text;
+        Text {
+            text: root.number;
+            font-family: Ink.sans;
+            font-weight: 700;
+            font-size: 13px;
+            color: Ink.paper;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Serif {
+        horizontal-stretch: 1;
+        text: root.text;
+        font-size: 26px;
+        vertical-alignment: center;
+    }
+}
+
+export component TopicPage inherits Rectangle {
+    public function scroll-by(d: length) {
+        flick.content-y = max(min(0px, flick.height - flick.content-height), min(0px, flick.content-y - d));
+    }
+
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    property <bool> open: Study.page-open;
+    property <length> col-w: min(root.width - 32px, 680px);
+
+    x: root.open ? 0 : root.width;
+    animate x { duration: 480ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    visible: self.x < root.width;
+    clip: true;
+
+    Paper {
+        width: 100%;
+        height: 100%;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: Ink.shadow;
+    }
+    TouchArea { }
+
+    HorizontalLayout {
+        x: 8px;
+        y: root.inset-top + 4px;
+        width: root.width - 16px;
+        height: 52px;
+        spacing: 6px;
+        IconBtn {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.back;
+            label: "Volver";
+            clicked => {
+                Study.page-open = false;
+            }
+        }
+        Eyebrow {
+            horizontal-stretch: 1;
+            text: "TEMA " + Study.page-number + " · " + Study.page-block;
+            overflow: elide;
+        }
+    }
+
+    flick := Flickable {
+        y: root.inset-top + 58px;
+        width: root.width;
+        height: root.height - self.y;
+        content-height: col.preferred-height + 40px + root.inset-bottom;
+
+        col := VerticalLayout {
+            x: (root.width - root.col-w) / 2;
+            width: root.col-w;
+            spacing: 12px;
+            alignment: start;
+
+            Text {
+                text: Study.page-title;
+                wrap: word-wrap;
+                font-family: Ink.serif;
+                font-size: 38px;
+                color: Ink.text;
+            }
+
+            Panel {
+                VerticalLayout {
+                    padding: 16px;
+                    HorizontalLayout {
+                        spacing: 16px;
+                        Arc {
+                            size: 84px;
+                            progress: Study.page-progress;
+                            percent: Study.page-percent;
+                            caption: "dominio";
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            Text {
+                                text: "\{Study.page-lessons.length} lecciones · \{Study.page-skills.length} tipos de ejercicio";
+                                font-family: Ink.sans;
+                                font-size: 14px;
+                                color: Ink.text;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: Study.page-best == "" ? "Aún no has hecho el test de este tema" : Study.page-best;
+                                font-family: Ink.sans;
+                                font-size: 13px;
+                                color: Ink.soft;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionTitle {
+                number: "1";
+                text: "Aprende";
+            }
+            for l[i] in Study.page-lessons: Panel {
+                height: 82px;
+                delay: i * 60ms;
+                accessible-role: button;
+                accessible-label: "Lección: " + l.title;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 10px;
+                    spacing: 12px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        background: l.read ? Ink.good : transparent;
+                        border-width: l.read ? 0px : 2px;
+                        border-color: Ink.line;
+                        if l.read: Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            d: Icons.check;
+                            tint: #ffffff;
+                            size: 18px;
+                            weight: 2.6px;
+                        }
+                        if !l.read: Text {
+                            text: "\{i + 1}";
+                            font-family: Ink.serif;
+                            font-size: 20px;
+                            color: Ink.soft;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: l.title;
+                            font-family: Ink.sans;
+                            font-weight: 500;
+                            font-size: 15px;
+                            color: Ink.text;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: "\{l.minutes} min · " + l.summary;
+                            font-family: Ink.sans;
+                            font-size: 12px;
+                            color: Ink.soft;
+                            overflow: elide;
+                        }
+                    }
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        d: Icons.chevron;
+                        tint: Ink.faint;
+                        size: 18px;
+                    }
+                }
+                TouchArea {
+                    clicked => {
+                        Study.open-lesson(l.key);
+                    }
+                }
+            }
+
+            SectionTitle {
+                number: "2";
+                text: "Practica";
+            }
+            Btn {
+                icon: Icons.pencil;
+                text: "Practicar el tema";
+                clicked => {
+                    Study.start-practice(Study.page-topic);
+                }
+            }
+            Panel {
+                VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    for s[i] in Study.page-skills: Rectangle {
+                        height: 64px;
+                        accessible-role: button;
+                        accessible-label: s.name;
+                        if i > 0: Rectangle {
+                            y: 0;
+                            height: 1px;
+                            background: Ink.line;
+                        }
+                        HorizontalLayout {
+                            y: 10px;
+                            height: 30px;
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text {
+                                    text: s.name;
+                                    font-family: Ink.sans;
+                                    font-size: 15px;
+                                    color: Ink.text;
+                                    overflow: elide;
+                                }
+                            }
+                            Text {
+                                text: s.detail;
+                                font-family: Ink.sans;
+                                font-size: 11px;
+                                color: Ink.faint;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                width: 40px;
+                                text: "\{s.percent}%";
+                                font-family: Ink.sans;
+                                font-weight: 700;
+                                font-size: 13px;
+                                color: Ink.soft;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Meter {
+                            y: 46px;
+                            height: 5px;
+                            width: parent.width;
+                            progress: s.progress;
+                            delay: i * 40ms;
+                        }
+                        TouchArea {
+                            clicked => {
+                                Study.start-skill(s.key);
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionTitle {
+                number: "3";
+                text: "Comprueba";
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Btn {
+                    horizontal-stretch: 1;
+                    kind: 1;
+                    icon: Icons.trophy;
+                    text: "Test del tema";
+                    clicked => {
+                        Study.start-test(Study.page-topic);
+                    }
+                }
+                Btn {
+                    horizontal-stretch: 1;
+                    kind: 2;
+                    icon: Icons.cards;
+                    text: "Tarjetas · \{Study.page-cards}";
+                    clicked => {
+                        Study.start-cards(Study.page-topic);
+                    }
+                }
+            }
+        }
+    }
+}
+
+component SwatchRow inherits HorizontalLayout {
+    in property <[Swatch]> items;
+    in property <int> current;
+    callback chosen(int);
+    spacing: 10px;
+    for s[i] in root.items: Rectangle {
+        horizontal-stretch: 1;
+        height: 76px;
+        border-radius: 18px;
+        background: Ink.raised;
+        border-width: 2px;
+        border-color: i == root.current ? Ink.accent : transparent;
+        animate border-color { duration: 200ms; }
+        accessible-role: radio-button;
+        accessible-label: s.name;
+        accessible-checked: i == root.current;
+        VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 13px;
+                    background: s.color;
+                    border-width: 1px;
+                    border-color: Ink.line;
+                    transform-scale: i == root.current ? 1.15 : 1;
+                    animate transform-scale { duration: 380ms; easing: ease-out-back; }
+                }
+            }
+            Text {
+                text: s.name;
+                font-family: Ink.sans;
+                font-size: 11px;
+                color: i == root.current ? Ink.text : Ink.soft;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+        TouchArea {
+            clicked => {
+                root.chosen(i);
+            }
+        }
+    }
+}
+
+export component SettingsSheet inherits BottomSheet {
+    title: "Ajustes";
+
+    Eyebrow {
+        text: "ASIGNATURA";
+    }
+    VerticalLayout {
+        spacing: 8px;
+        for name[i] in Study.subjects: Rectangle {
+            height: 58px;
+            border-radius: 18px;
+            background: i == Study.subject-index ? Ink.accent.transparentize(0.88) : Ink.raised;
+            border-width: 2px;
+            border-color: i == Study.subject-index ? Ink.accent : transparent;
+            animate background, border-color { duration: 200ms; }
+            accessible-role: radio-button;
+            accessible-label: name;
+            accessible-checked: i == Study.subject-index;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 14px;
+                spacing: 10px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: name;
+                    font-family: Ink.sans;
+                    font-weight: 500;
+                    font-size: 15px;
+                    color: Ink.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if i == Study.subject-index: Icon {
+                    y: (parent.height - self.height) / 2;
+                    d: Icons.check;
+                    tint: Ink.accent;
+                }
+            }
+            TouchArea {
+                clicked => {
+                    Study.choose-subject(i);
+                }
+            }
+        }
+    }
+
+    Eyebrow {
+        text: "FONDO";
+    }
+    SwatchRow {
+        items: Study.modes;
+        current: Study.mode-index;
+        chosen(i) => {
+            Study.choose-mode(i);
+        }
+    }
+    Eyebrow {
+        text: "COLOR DEL ROTULADOR";
+    }
+    SwatchRow {
+        items: Study.pens;
+        current: Study.pen-index;
+        chosen(i) => {
+            Study.choose-pen(i);
+        }
+    }
+    if Study.can-sync: Eyebrow {
+        text: "MÓVIL";
+    }
+    if Study.can-sync: Btn {
+        kind: 2;
+        icon: Icons.refresh;
+        text: Study.sync-busy ? "Sincronizando…" : "Sincronizar con el móvil";
+        enabled: !Study.sync-busy;
+        clicked => {
+            Study.sync-phone();
+        }
+    }
+    if Study.can-sync && Study.sync-status != "": Text {
+        text: Study.sync-status;
+        font-family: Ink.sans;
+        font-size: 13px;
+        color: Study.sync-ok ? Ink.good : Ink.bad;
+        overflow: elide;
+    }
+}

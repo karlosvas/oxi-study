@@ -1,0 +1,444 @@
+import { Ink, Anim, Icons, Icon, Panel, Btn, Tag, Meter, Arc, Eyebrow, Body, Serif, CountUp } from "kit.slint";
+import { Study } from "bridge.slint";
+
+component Stat inherits Panel {
+    in property <string> icon;
+    in property <color> tint;
+    in property <int> value;
+    in property <string> label;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.value + " " + root.label;
+
+    VerticalLayout {
+        padding: 14px;
+        padding-bottom: 16px;
+        spacing: 4px;
+        Rectangle {
+            height: 34px;
+            Rectangle {
+                x: 0;
+                width: 34px;
+                height: 34px;
+                border-radius: 17px;
+                background: root.tint.transparentize(0.86);
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    d: root.icon;
+                    tint: root.tint;
+                    size: 19px;
+                }
+            }
+        }
+        CountUp {
+            value: root.value;
+            font-size: 34px;
+        }
+        Text {
+            text: root.label;
+            font-family: Ink.sans;
+            font-size: 12px;
+            color: Ink.soft;
+            overflow: elide;
+        }
+    }
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component HoyPage inherits Flickable {
+    public function scroll-by(d: length) {
+        root.content-y = max(min(0px, root.height - root.content-height), min(0px, root.content-y - d));
+    }
+
+    in property <length> bottom-space;
+    in property <bool> wide;
+
+    property <length> pad: 16px;
+    property <length> column-width: root.wide ? (root.width - 2 * root.pad - 12px) / 2 : min(root.width - 2 * root.pad, 640px);
+    property <length> left-x: root.wide ? root.pad : (root.width - root.column-width) / 2;
+    property <length> stat-w: (root.column-width - 2 * 10px) / 3;
+
+    content-width: root.width;
+    content-height: max(root.height, max(left.y + left.height, right.y + right.height) + root.bottom-space);
+
+    left := VerticalLayout {
+        x: root.left-x;
+        y: 8px;
+        width: root.column-width;
+        height: self.preferred-height;
+        spacing: 12px;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: 2px;
+            padding-bottom: 4px;
+            Serif {
+                text: Study.greeting;
+                font-size: 38px;
+            }
+            Eyebrow {
+                text: Study.week-label;
+                overflow: elide;
+            }
+        }
+
+        Panel {
+            border-radius: 26px;
+            VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+                HorizontalLayout {
+                    alignment: start;
+                    Tag {
+                        text: Study.focus > 0 ? "Esta semana · " + Study.focus-code : "Repaso final";
+                    }
+                }
+                Text {
+                    text: Study.focus-name;
+                    wrap: word-wrap;
+                    font-family: Ink.serif;
+                    font-size: 32px;
+                    color: Ink.text;
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    Arc {
+                        size: 92px;
+                        progress: Study.focus-progress;
+                        percent: Study.focus-percent;
+                        caption: "dominio";
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Eyebrow {
+                            text: "OBJETIVO DE HOY";
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Text {
+                                text: "\{Study.today-done}";
+                                font-family: Ink.serif;
+                                font-size: 30px;
+                                color: Study.today-done >= Study.goal ? Ink.good : Ink.text;
+                                vertical-alignment: bottom;
+                            }
+                            Text {
+                                text: "/ \{Study.goal} ejercicios";
+                                font-family: Ink.sans;
+                                font-size: 14px;
+                                color: Ink.soft;
+                                vertical-alignment: bottom;
+                            }
+                        }
+                        Meter {
+                            progress: Study.goal > 0 ? Study.today-done / Study.goal : 0;
+                            tint: Study.today-done >= Study.goal ? Ink.good : Ink.accent;
+                            delay: 200ms;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Btn {
+                        width: (parent.width - 10px) * 0.42;
+                        kind: 1;
+                        icon: Icons.book-open;
+                        text: "Estudiar";
+                        clicked => {
+                            Study.open-topic(Study.focus > 0 ? Study.focus : 1);
+                        }
+                    }
+                    Btn {
+                        horizontal-stretch: 1;
+                        icon: Icons.pencil;
+                        text: "Practicar";
+                        clicked => {
+                            Study.start-practice(0);
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            Stat {
+                width: root.stat-w;
+                icon: Icons.flame;
+                tint: #E8742C;
+                value: Study.streak;
+                label: Study.streak == 1 ? "día seguido" : "días seguidos";
+                delay: 80ms;
+            }
+            Stat {
+                width: root.stat-w;
+                icon: Icons.cards;
+                tint: Ink.accent;
+                value: Study.cards-due;
+                label: "tarjetas hoy";
+                delay: 140ms;
+                clicked => {
+                    Study.start-cards(0);
+                }
+            }
+            Stat {
+                width: root.stat-w;
+                icon: Icons.target;
+                tint: Ink.good;
+                value: Study.today-correct;
+                label: "aciertos hoy";
+                delay: 200ms;
+            }
+        }
+
+        if Study.has-next-lesson: Panel {
+            height: 84px;
+            delay: 240ms;
+            accessible-role: button;
+            accessible-label: "Sigue leyendo: " + Study.next-lesson.title;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 10px;
+                spacing: 14px;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 14px;
+                    background: Ink.marker.transparentize(0.55);
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        d: Icons.book-open;
+                        tint: Ink.text;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    Eyebrow {
+                        text: "SIGUE LEYENDO · " + Study.next-lesson.code + " · \{Study.next-lesson.minutes} MIN";
+                    }
+                    Text {
+                        text: Study.next-lesson.title;
+                        font-family: Ink.sans;
+                        font-weight: 500;
+                        font-size: 16px;
+                        color: Ink.text;
+                        overflow: elide;
+                    }
+                }
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    d: Icons.chevron;
+                    tint: Ink.faint;
+                }
+            }
+            TouchArea {
+                clicked => {
+                    Study.open-lesson(Study.next-lesson.key);
+                }
+            }
+        }
+    }
+
+    right := VerticalLayout {
+        x: root.wide ? root.pad + root.column-width + 12px : root.left-x;
+        y: root.wide ? 8px : left.y + left.height + 12px;
+        width: root.column-width;
+        height: self.preferred-height;
+        spacing: 12px;
+        alignment: start;
+
+        Panel {
+            delay: 280ms;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 6px;
+                Serif {
+                    text: "Para reforzar";
+                    font-size: 24px;
+                }
+                if Study.weak.length == 0: Text {
+                    text: "Practica un poco y aquí verás tus puntos débiles";
+                    font-family: Ink.sans;
+                    font-size: 14px;
+                    color: Ink.soft;
+                    overflow: elide;
+                }
+                for w in Study.weak: Rectangle {
+                    height: 50px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Tag {
+                            y: (parent.height - self.height) / 2;
+                            text: w.code;
+                            tint: Ink.bad;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: w.name;
+                            font-family: Ink.sans;
+                            font-size: 15px;
+                            color: Ink.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: "\{w.percent}%";
+                            font-family: Ink.sans;
+                            font-weight: 700;
+                            font-size: 13px;
+                            color: Ink.soft;
+                            vertical-alignment: center;
+                        }
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            d: Icons.chevron;
+                            tint: Ink.faint;
+                            size: 18px;
+                        }
+                    }
+                    TouchArea {
+                        clicked => {
+                            Study.start-skill(w.key);
+                        }
+                    }
+                }
+            }
+        }
+
+        Panel {
+            delay: 320ms;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Icon {
+                        d: Icons.trophy;
+                        tint: Ink.accent;
+                    }
+                    Serif {
+                        horizontal-stretch: 1;
+                        text: "Simulacros";
+                        font-size: 24px;
+                    }
+                }
+                Text {
+                    text: "Tests de 10 preguntas como los de UNIR, o un examen de 20 con todo lo visto.";
+                    wrap: word-wrap;
+                    font-family: Ink.sans;
+                    font-size: 14px;
+                    color: Ink.soft;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Btn {
+                        horizontal-stretch: 1;
+                        kind: 1;
+                        text: Study.focus > 0 ? "Test " + Study.focus-code : "Test T10";
+                        clicked => {
+                            Study.start-test(Study.focus > 0 ? Study.focus : 10);
+                        }
+                    }
+                    Btn {
+                        horizontal-stretch: 1;
+                        kind: 2;
+                        text: "Examen";
+                        clicked => {
+                            Study.start-test(0);
+                        }
+                    }
+                }
+                if Study.last-exam != "": Eyebrow {
+                    text: Study.last-exam;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Panel {
+            delay: 360ms;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-bottom: 8px;
+                    Icon {
+                        d: Icons.calendar;
+                        tint: Ink.accent;
+                    }
+                    Serif {
+                        horizontal-stretch: 1;
+                        text: "Próximas fechas";
+                        font-size: 24px;
+                    }
+                }
+                for d[i] in Study.deadlines: Rectangle {
+                    height: 66px;
+                    Rectangle {
+                        x: 6px;
+                        y: 0;
+                        width: 2px;
+                        height: i + 1 == Study.deadlines.length ? 14px : parent.height;
+                        background: Ink.line;
+                    }
+                    Rectangle {
+                        x: 1px;
+                        y: 8px;
+                        width: 12px;
+                        height: 12px;
+                        border-radius: 6px;
+                        background: d.soon ? Ink.bad : Ink.accent;
+                        border-width: 2px;
+                        border-color: Ink.surface;
+                    }
+                    VerticalLayout {
+                        x: 26px;
+                        width: parent.width - 26px;
+                        height: parent.height;
+                        spacing: 2px;
+                        HorizontalLayout {
+                            Eyebrow {
+                                horizontal-stretch: 1;
+                                text: d.date;
+                            }
+                            Text {
+                                text: d.days;
+                                font-family: Ink.sans;
+                                font-weight: 700;
+                                font-size: 12px;
+                                color: d.soon ? Ink.bad : Ink.accent;
+                            }
+                        }
+                        Text {
+                            text: d.title;
+                            font-family: Ink.sans;
+                            font-weight: 500;
+                            font-size: 15px;
+                            color: Ink.text;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: d.detail;
+                            font-family: Ink.sans;
+                            font-size: 12px;
+                            color: Ink.soft;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
