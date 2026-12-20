@@ -46,6 +46,7 @@ pub fn subject() -> &'static Subject {
         lessons: lessons::all(),
         cards: cards::CARDS,
         questions: cards::QUESTIONS,
+        manual: &[],
         methods: cards::METHOD,
         weeks: weeks(),
         deadlines: DEADLINES,

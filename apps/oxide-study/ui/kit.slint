@@ -54,6 +54,8 @@ export global Icons {
     out property <string> calendar: "M4 6 H20 V20 H4 Z M4 10 H20 M8 3 V7 M16 3 V7";
     out property <string> backspace: "M9 5 H20 V19 H9 L3 12 Z M12 9.5 L16 14.5 M16 9.5 L12 14.5";
     out property <string> sparkle: "M12 3 L13.8 10.2 L21 12 L13.8 13.8 L12 21 L10.2 13.8 L3 12 L10.2 10.2 Z";
+    out property <string> user: "M12 4 A4 4 0 1 1 11.99 4 M4.5 20.5 C5.3 16.8 8.3 14.8 12 14.8 C15.7 14.8 18.7 16.8 19.5 20.5";
+    out property <string> cloud: "M7 18.5 H17.5 A3.7 3.7 0 0 0 17.6 11.1 A5.6 5.6 0 0 0 6.9 10.3 A4.1 4.1 0 0 0 7 18.5 Z";
     out property <string> help: "M12 3 A9 9 0 1 1 11.99 3 M9.5 9.5 A2.5 2.5 0 1 1 12 12 V13.5 M12 17 V17.2";
 }
 
@@ -624,5 +626,58 @@ export component TabBar inherits Rectangle {
         font-size: 12px;
         color: Ink.accent;
         horizontal-alignment: center;
+    }
+}
+
+export component Field inherits Rectangle {
+    in property <string> label;
+    in property <bool> password;
+    in property <bool> enabled: true;
+    in-out property <string> text <=> input.text;
+    callback accepted();
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    height: 56px;
+    border-radius: 16px;
+    background: Ink.surface;
+    border-width: input.has-focus ? 2px : 1.5px;
+    border-color: input.has-focus ? Ink.accent : Ink.line;
+    animate border-color { duration: 160ms; }
+
+    Text {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 100%;
+        text: root.label;
+        visible: input.text == "";
+        font-family: Ink.sans;
+        font-size: 16px;
+        color: Ink.faint;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        clicked => {
+            input.focus();
+        }
+    }
+    input := TextInput {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 100%;
+        enabled: root.enabled;
+        single-line: true;
+        input-type: root.password ? InputType.password : InputType.text;
+        vertical-alignment: center;
+        font-family: Ink.sans;
+        font-size: 16px;
+        color: Ink.text;
+        selection-background-color: Ink.accent.transparentize(0.7);
+        accessible-label: root.label;
+        accepted => {
+            root.accepted();
+        }
     }
 }

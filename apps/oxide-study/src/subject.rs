@@ -93,6 +93,7 @@ pub struct Subject {
     pub lessons: &'static [Lesson],
     pub cards: &'static [Card],
     pub questions: &'static [Question],
+    pub manual: &'static [Question],
     pub methods: &'static [(&'static str, &'static str)],
     pub weeks: &'static [Week],
     pub deadlines: &'static [Deadline],
@@ -150,6 +151,10 @@ impl Subject {
 
     pub fn questions_of(&self, topic: u8) -> impl Iterator<Item = &'static Question> {
         self.questions.iter().filter(move |q| q.topic == topic)
+    }
+
+    pub fn manual_of(&self, topic: u8) -> impl Iterator<Item = &'static Question> {
+        self.manual.iter().filter(move |q| q.topic == topic)
     }
 
     pub fn method_card(&self, skill: &str) -> Option<&'static Card> {
@@ -252,8 +257,8 @@ pub mod checks {
         assert_eq!(lessons.len(), s.lessons.len(), "{}: lecciones repetidas", s.key);
         let cards: HashSet<&str> = s.cards.iter().map(|c| c.key).collect();
         assert_eq!(cards.len(), s.cards.len(), "{}: tarjetas repetidas", s.key);
-        let qs: HashSet<&str> = s.questions.iter().map(|q| q.key).collect();
-        assert_eq!(qs.len(), s.questions.len(), "{}: preguntas repetidas", s.key);
+        let qs: HashSet<&str> = s.questions.iter().chain(s.manual).map(|q| q.key).collect();
+        assert_eq!(qs.len(), s.questions.len() + s.manual.len(), "{}: preguntas repetidas", s.key);
         let topics: HashSet<u8> = s.topics.iter().map(|t| t.n).collect();
         for k in s.skills {
             assert!(topics.contains(&k.topic), "{}", k.key);
@@ -270,7 +275,7 @@ pub mod checks {
                 }
             }
         }
-        for q in s.questions {
+        for q in s.questions.iter().chain(s.manual) {
             assert!(q.correct < 4 && topics.contains(&q.topic), "{}", q.key);
             assert_eq!(q.options.iter().collect::<HashSet<_>>().len(), 4, "{}", q.key);
         }
@@ -310,7 +315,7 @@ pub mod checks {
             ok(c.key, c.front);
             ok(c.key, c.back);
         }
-        for q in s.questions {
+        for q in s.questions.iter().chain(s.manual) {
             ok(q.key, q.q);
             ok(q.key, q.why);
             for x in q.options {

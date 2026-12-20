@@ -4,6 +4,7 @@ import { HoyPage } from "hoy.slint";
 import { TemasPage, TopicPage, SettingsSheet } from "temas.slint";
 import { SessionView } from "session.slint";
 import { ReaderView } from "reader.slint";
+import { AccountPage } from "cuenta.slint";
 
 export { Ink, Anim, Study }
 export { TopicRow, SkillRow, LessonRow, WeakRow, DeadlineRow, Rich, BlockView, Swatch }
@@ -51,6 +52,10 @@ export component AppWindow inherits Window {
         height: 100%;
         key-pressed(event) => {
             if event.text == Key.Back || event.text == Key.Escape {
+                if Study.account-open {
+                    Study.account-open = false;
+                    return accept;
+                }
                 if Study.reader-open {
                     Study.reader-open = false;
                     return accept;
@@ -219,6 +224,17 @@ export component AppWindow inherits Window {
             bottom-inset: root.inset-bottom;
             dismiss => {
                 root.settings-open = false;
+            }
+        }
+
+        AccountPage {
+            y: 0;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+            closed => {
+                keys.focus();
             }
         }
 

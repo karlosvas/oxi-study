@@ -154,6 +154,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             store.mark_read(key, today)?;
         }
     }
+    if let Ok(user) = std::env::var("SHOTS_CLOUD") {
+        store.set_setting("cloud_token", "-")?;
+        store.set_setting(oxide_study::cloud::USER, &user)?;
+    }
     oxide_study::run(store, None)?;
     Ok(())
 }

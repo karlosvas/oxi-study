@@ -1,6 +1,6 @@
 # oxide::study
 
-App para aprender las asignaturas de UNIR en el móvil (Nothing Phone 3) y en el escritorio, escrita en Rust con Slint. Ahora mismo trae **Álgebra y Matemática Discreta** y **Fundamentos Físicos de la Informática**; se cambia de una a otra desde el selector de la cabecera o en Ajustes. Diseño propio tipo cuaderno (Papel o Pizarra, cinco colores de rotulador). Las fórmulas se componen con **Typst** integrado (fracciones, matrices, vectores, unidades, tablas), como en un libro. Todo se guarda en local (SQLite), sin cuenta ni red.
+App para aprender las asignaturas de UNIR en el móvil (Nothing Phone 3) y en el escritorio, escrita en Rust con Slint. Ahora mismo trae **Álgebra y Matemática Discreta** y **Fundamentos Físicos de la Informática**; se cambia de una a otra desde el selector de la cabecera o en Ajustes. Diseño propio tipo cuaderno (Papel o Pizarra, cinco colores de rotulador). Las fórmulas se componen con **Typst** integrado (fracciones, matrices, vectores, unidades, tablas), como en un libro. Todo se guarda en local (SQLite) y, si inicias sesión, también en tu cuenta, para ver el mismo progreso en el PC y en el móvil.
 
 ## Qué hace
 
@@ -10,6 +10,8 @@ App para aprender las asignaturas de UNIR en el móvil (Nothing Phone 3) y en el
   - Física: vectores, Coulomb, campo y potencial, condensadores, Lorentz, Faraday, LR, ondas, efecto fotoeléctrico, Ohm, Kirchhoff, RC, alterna y RLC. Se responde en notación científica (tecla ·10ⁿ) con un 2 % de tolerancia.
   - Hay pistas (primero el método), acceso directo a la lección y repetición al final de lo que falles. La app elige más a menudo lo que peor llevas y el tema de la semana.
 - **Simulacros**: tests de 10 preguntas como los de UNIR (teoría + ejercicios), o un examen de 20 con todo lo visto. Nota de 0 a 10 y repaso de fallos.
+- **Test del manual**: los test de 10 preguntas que trae el manual al final de los temas 1 a 4 de Álgebra, en su orden y con la explicación de cada respuesta (el manual no trae las soluciones; están razonadas).
+- **Cuenta**: inicia sesión en Ajustes y tu progreso se sincroniza solo entre el PC y el móvil a través de un Worker de Cloudflare (carpeta `cloud/`). Es una cuenta única, sin registro abierto: se crea con `node cloud/add-user.mjs`.
 - **Tarjetas**: la teoría y las fórmulas con repetición espaciada (OTRA VEZ / BIEN / FÁCIL).
 - **Progreso**: dominio por tema y por habilidad, racha, puntos débiles y cuenta atrás a las entregas y exámenes de cada asignatura.
 

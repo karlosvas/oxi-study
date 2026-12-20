@@ -1,11 +1,13 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::Duration;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use chrono::{Datelike, Local, NaiveDate, Timelike};
 use slint::{Color, ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
+use crate::cloud;
 use crate::exercise::{Answer, Exercise};
 use crate::rng::Rng;
 use crate::store::{Exam, Mode, Store};
@@ -25,6 +27,8 @@ const DAILY_GOAL: i32 = 15;
 const MAX_RETRIES: usize = 3;
 const MAX_INPUT: usize = 14;
 const SUBJECT_KEY: &str = "subject";
+const CLOUD_EVERY: Duration = Duration::from_secs(90);
+const CLOUD_RETRY: Duration = Duration::from_secs(60);
 const SOLUTION_RULE: &str = "#line(length: 100%, stroke: 0.5pt + rule)";
 
 const PRAISE: [&str; 6] = ["¡Exacto!", "¡Muy bien!", "¡Perfecto!", "¡Eso es!", "¡Bravo!", "¡Genial!"];
@@ -46,7 +50,7 @@ struct Item {
 
 enum Kind {
     Practice { topics: Vec<u8>, focus: u8, skills: Vec<&'static str>, label: String },
-    Test { topic: u8, items: Vec<TestItem>, answers: Vec<Option<usize>> },
+    Test { topic: u8, items: Vec<TestItem>, answers: Vec<Option<usize>>, manual: bool },
     Cards { topic: u8, queue: Vec<&'static str>, requeued: HashMap<&'static str, u32>, grades: [u32; 3] },
 }
 
@@ -125,6 +129,12 @@ struct State {
     session_w: f32,
     reader_w: f32,
     role: Option<Role>,
+    db: Option<PathBuf>,
+    cloud_user: Option<String>,
+    cloud_busy: bool,
+    cloud_dirty: Cell<bool>,
+    cloud_due: Instant,
+    cloud_hold: Instant,
 }
 
 impl State {
@@ -151,6 +161,7 @@ impl State {
     }
 
     fn saved(&self) {
+        self.cloud_dirty.set(true);
         if let Some(Role::Phone(dir)) = &self.role {
             sync::publish(&self.store, dir);
         }
@@ -284,7 +295,15 @@ pub fn run(store: Store, role: Option<Role>) -> Result<(), slint::PlatformError>
         session_w: 384.0,
         reader_w: 388.0,
         role,
+        db: None,
+        cloud_user: None,
+        cloud_busy: false,
+        cloud_dirty: Cell::new(false),
+        cloud_due: Instant::now(),
+        cloud_hold: Instant::now(),
     };
+    st.db = st.store.path();
+    st.cloud_user = cloud::user(&st.store);
     st.subject = subject::by_key(st.setting(SUBJECT_KEY).as_deref().unwrap_or("amd"));
     st.mode = style::index_of(MODES, st.setting(style::MODE_KEY).as_deref(), |m| m.key);
     st.pen = style::index_of(PENS, st.setting(style::PEN_KEY).as_deref(), |p| p.key);
@@ -292,6 +311,10 @@ pub fn run(store: Store, role: Option<Role>) -> Result<(), slint::PlatformError>
     st.receive();
     st.saved();
     ui.global::<Study>().set_can_sync(matches!(st.role, Some(Role::Pc(_))));
+    ui.global::<Study>().set_cloud_user(st.cloud_user.clone().unwrap_or_default().into());
+    if st.cloud_user.is_some() {
+        ui.global::<Study>().set_cloud_status("Pendiente de sincronizar".into());
+    }
     apply_style(&ui, &st);
     refresh_home(&ui, &st);
     let state = Rc::new(RefCell::new(st));
@@ -312,6 +335,20 @@ pub fn run(store: Store, role: Option<Role>) -> Result<(), slint::PlatformError>
     }
 
     bind(&ui, &state);
+
+    let cloud_timer = Timer::default();
+    cloud_timer.start(TimerMode::Repeated, Duration::from_secs(5), {
+        let ui = ui.as_weak();
+        let state = state.clone();
+        move || {
+            let Some(ui) = ui.upgrade() else { return };
+            let Ok(mut st) = state.try_borrow_mut() else { return };
+            let now = Instant::now();
+            if (st.cloud_dirty.get() && now >= st.cloud_hold) || now >= st.cloud_due {
+                cloud_sync(&ui, &mut st);
+            }
+        }
+    });
 
     let clock = Timer::default();
     clock.start(TimerMode::Repeated, Duration::from_secs(30), {
@@ -439,6 +476,9 @@ fn bind(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     handler!(on_start_test, |ui, st, topic: i32| {
         start_test(&ui, st, topic as u8);
     });
+    handler!(on_start_manual, |ui, st, topic: i32| {
+        start_manual(&ui, st, topic as u8);
+    });
     handler!(on_start_cards, |ui, st, topic: i32| {
         start_cards(&ui, st, topic as u8);
     });
@@ -487,6 +527,86 @@ fn bind(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.set_sync_status(msg);
         if ok && st.session.is_none() {
             refresh_home(&ui, st);
+        }
+    });
+    handler!(on_login, |ui, st, user: SharedString, password: SharedString| {
+        let s = ui.global::<Study>();
+        let Some(db) = st.db.clone() else {
+            s.set_login_error("Esta copia de la app no guarda datos.".into());
+            return;
+        };
+        s.set_login_busy(true);
+        s.set_login_error("".into());
+        let weak = ui.as_weak();
+        let (user, password) = (user.to_string(), password.to_string());
+        std::thread::spawn(move || {
+            let result = Store::open(&db).map_err(cloud::Error::from).and_then(|store| {
+                let name = cloud::login(&store, &user, &password)?;
+                let note = match cloud::sync(&store) {
+                    Ok(m) if m.received > 0 => format!("Recibidos {} registros de tu cuenta", m.received),
+                    Ok(_) => synced_at(),
+                    Err(e) => e.message(),
+                };
+                Ok((name, note))
+            });
+            let (ok, a, b) = match result {
+                Ok((name, note)) => (true, name, note),
+                Err(e) => (false, String::new(), e.message()),
+            };
+            let _ = weak.upgrade_in_event_loop(move |ui| ui.global::<Study>().invoke_login_done(ok, a.into(), b.into()));
+        });
+    });
+    handler!(on_login_done, |ui, st, ok: bool, user: SharedString, msg: SharedString| {
+        let s = ui.global::<Study>();
+        s.set_login_busy(false);
+        if !ok {
+            s.set_login_error(msg);
+            return;
+        }
+        st.cloud_user = Some(user.to_string());
+        st.cloud_due = Instant::now() + CLOUD_EVERY;
+        st.cloud_dirty.set(false);
+        s.set_cloud_user(user);
+        s.set_cloud_ok(true);
+        s.set_cloud_status(msg);
+        s.set_account_open(false);
+        cloud_refresh(&ui, st);
+    });
+    handler!(on_logout, |ui, st| {
+        st.cloud_user = None;
+        let s = ui.global::<Study>();
+        s.set_cloud_user("".into());
+        s.set_cloud_status("".into());
+        let Some(db) = st.db.clone() else { return };
+        std::thread::spawn(move || match Store::open(&db) {
+            Ok(store) => cloud::logout(&store),
+            Err(e) => log::error!("no se pudo cerrar la sesión: {e}"),
+        });
+    });
+    handler!(on_cloud_sync, |ui, st| {
+        cloud_sync(&ui, st);
+    });
+    handler!(on_cloud_done, |ui, st, ok: bool, expired: bool, msg: SharedString, received: i32| {
+        st.cloud_busy = false;
+        let s = ui.global::<Study>();
+        s.set_cloud_busy(false);
+        s.set_cloud_ok(ok);
+        let now = Instant::now();
+        if ok {
+            st.cloud_due = now + CLOUD_EVERY;
+            s.set_cloud_status(synced_at().into());
+        } else {
+            st.cloud_due = now + CLOUD_RETRY;
+            st.cloud_hold = now + CLOUD_RETRY;
+            s.set_cloud_status(msg);
+        }
+        if expired {
+            st.cloud_user = None;
+            s.set_cloud_user("".into());
+            s.set_login_error("La sesión se ha cerrado. Vuelve a entrar.".into());
+        }
+        if received > 0 {
+            cloud_refresh(&ui, st);
         }
     });
     handler!(on_key, |ui, st, k: SharedString| {
@@ -691,6 +811,40 @@ fn paint_reader(ui: &AppWindow, st: &State) {
     s.set_reader_next(next.map(|n| plain(n.title)).unwrap_or_default().into());
 }
 
+fn synced_at() -> String {
+    let now = Local::now();
+    format!("Sincronizado a las {:02}:{:02}", now.hour(), now.minute())
+}
+
+fn cloud_sync(ui: &AppWindow, st: &mut State) {
+    if st.cloud_busy || st.cloud_user.is_none() {
+        return;
+    }
+    let Some(db) = st.db.clone() else { return };
+    st.cloud_busy = true;
+    st.cloud_dirty.set(false);
+    ui.global::<Study>().set_cloud_busy(true);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let result = Store::open(&db).map_err(cloud::Error::from).and_then(|store| cloud::sync(&store));
+        let (ok, expired, msg, received) = match result {
+            Ok(m) => (true, false, String::new(), m.received as i32),
+            Err(e) => (false, e == cloud::Error::Expired, e.message(), 0),
+        };
+        let _ = weak.upgrade_in_event_loop(move |ui| ui.global::<Study>().invoke_cloud_done(ok, expired, msg.into(), received));
+    });
+}
+
+fn cloud_refresh(ui: &AppWindow, st: &State) {
+    if st.session.is_some() {
+        return;
+    }
+    refresh_home(ui, st);
+    if ui.global::<Study>().get_page_open() {
+        fill_page(ui, st);
+    }
+}
+
 fn start_session(ui: &AppWindow, st: &mut State, kind: Kind, total: usize, summary_topic: u8) {
     let before = if summary_topic == 0 { 0.0 } else { study::topic_mastery(st.subject, summary_topic, &st.history()) };
     st.session = Some(Session::new(kind, total, summary_topic, before));
@@ -705,7 +859,18 @@ fn start_test(ui: &AppWindow, st: &mut State, topic: u8) {
     }
     let total = items.len();
     let answers = vec![None; total];
-    st.session = Some(Session::new(Kind::Test { topic, items, answers }, total, topic, 0.0));
+    st.session = Some(Session::new(Kind::Test { topic, items, answers, manual: false }, total, topic, 0.0));
+    open_session(ui, st);
+}
+
+fn start_manual(ui: &AppWindow, st: &mut State, topic: u8) {
+    let items = study::manual_test(st.subject, topic);
+    if items.is_empty() {
+        return;
+    }
+    let total = items.len();
+    let answers = vec![None; total];
+    st.session = Some(Session::new(Kind::Test { topic, items, answers, manual: true }, total, topic, 0.0));
     open_session(ui, st);
 }
 
@@ -733,6 +898,7 @@ fn open_session(ui: &AppWindow, st: &mut State) {
     s.set_reader_open(false);
     let title = match st.session.as_ref().map(|x| &x.kind) {
         Some(Kind::Practice { label, .. }) => label.clone(),
+        Some(Kind::Test { topic, manual: true, .. }) => format!("Test del manual · Tema {}", st.code(*topic).trim_start_matches('T')),
         Some(Kind::Test { topic: 0, .. }) => "Simulacro de examen".into(),
         Some(Kind::Test { topic, .. }) => format!("Test del tema {}", st.code(*topic).trim_start_matches('T')),
         Some(Kind::Cards { topic: 0, .. }) => "Tarjetas de hoy".into(),
@@ -1059,9 +1225,9 @@ fn next(ui: &AppWindow, st: &mut State) {
                     let total = if skills.len() == 1 { SKILL_LEN } else { PRACTICE_LEN };
                     Some((Kind::Practice { topics: topics.clone(), focus: *focus, skills: skills.clone(), label: label.clone() }, total))
                 }
-                Kind::Test { topic, .. } => {
-                    let t = *topic;
-                    start_test(ui, st, t);
+                Kind::Test { topic, manual, .. } => {
+                    let (t, m) = (*topic, *manual);
+                    if m { start_manual(ui, st, t) } else { start_test(ui, st, t) }
                     None
                 }
                 Kind::Cards { topic, .. } => {
@@ -1147,7 +1313,7 @@ fn finish(ui: &AppWindow, st: &mut State) {
             };
             (format!("{title} · {ok} de {n} bien"), decimal(g), format!("{}\n\n{tip}", lines.join("\\\n")))
         }
-        Kind::Test { topic, items, answers } => {
+        Kind::Test { topic, items, answers, .. } => {
             let ok = items.iter().zip(answers).filter(|(it, a)| **a == Some(it.correct)).count();
             let n = items.len();
             let g = study::grade_10(ok, n);
@@ -1156,6 +1322,7 @@ fn finish(ui: &AppWindow, st: &mut State) {
             if let Err(e) = st.store.add_exam(&exam) {
                 log::error!("no se pudo guardar el simulacro: {e}");
             }
+            st.cloud_dirty.set(true);
             if let Some(Role::Phone(dir)) = &st.role {
                 sync::publish(&st.store, dir);
             }
@@ -1266,6 +1433,7 @@ fn fill_page(ui: &AppWindow, st: &State) {
     s.set_page_progress(tm as f32);
     s.set_page_best(best_text.into());
     s.set_page_cards(subject.cards_of(n).count() as i32);
+    s.set_page_manual(subject.manual_of(n).count() as i32);
     s.set_page_lessons(model(lessons));
     s.set_page_skills(model(rows));
 }

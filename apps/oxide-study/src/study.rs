@@ -173,6 +173,10 @@ pub struct TestItem {
 fn from_question(subject: &Subject, q: &Question, rng: &mut Rng) -> TestItem {
     let mut order: Vec<usize> = (0..4).collect();
     rng.shuffle(&mut order);
+    ordered(subject, q, &order)
+}
+
+fn ordered(subject: &Subject, q: &Question, order: &[usize]) -> TestItem {
     let options: Vec<String> = order.iter().map(|i| q.options[*i].to_string()).collect();
     let correct = order.iter().position(|i| *i == q.correct).unwrap_or(0);
     TestItem {
@@ -215,6 +219,10 @@ pub fn build_test(rng: &mut Rng, subject: &Subject, topics: &[u8], len: usize) -
     }
     rng.shuffle(&mut items);
     items
+}
+
+pub fn manual_test(subject: &Subject, topic: u8) -> Vec<TestItem> {
+    subject.manual_of(topic).map(|q| ordered(subject, q, &[0, 1, 2, 3])).collect()
 }
 
 pub fn grade_10(correct: usize, total: usize) -> f64 {

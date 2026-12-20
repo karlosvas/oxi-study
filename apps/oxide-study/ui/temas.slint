@@ -410,6 +410,14 @@ export component TopicPage inherits Rectangle {
                     }
                 }
             }
+            if Study.page-manual > 0: Btn {
+                kind: 2;
+                icon: Icons.trophy;
+                text: "Test del manual · \{Study.page-manual} preguntas";
+                clicked => {
+                    Study.start-manual(Study.page-topic);
+                }
+            }
         }
     }
 }
@@ -529,10 +537,76 @@ export component SettingsSheet inherits BottomSheet {
             Study.choose-pen(i);
         }
     }
-    if Study.can-sync: Eyebrow {
-        text: "MÓVIL";
+    Eyebrow {
+        text: "CUENTA";
     }
-    if Study.can-sync: Btn {
+    if Study.cloud-user == "": Btn {
+        kind: 1;
+        icon: Icons.cloud;
+        text: "Iniciar sesión";
+        clicked => {
+            Study.account-open = true;
+        }
+    }
+    if Study.cloud-user != "": Rectangle {
+        height: 64px;
+        border-radius: 18px;
+        background: Ink.raised;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 12px;
+            Icon {
+                y: (parent.height - self.height) / 2;
+                d: Icons.cloud;
+                tint: Study.cloud-ok ? Ink.accent : Ink.bad;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: "Conectado como " + Study.cloud-user;
+                    font-family: Ink.sans;
+                    font-weight: 500;
+                    font-size: 15px;
+                    color: Ink.text;
+                    overflow: elide;
+                }
+                Text {
+                    text: Study.cloud-busy ? "Sincronizando…" : Study.cloud-status;
+                    font-family: Ink.sans;
+                    font-size: 13px;
+                    color: Study.cloud-ok || Study.cloud-busy ? Ink.soft : Ink.bad;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+    if Study.cloud-user != "": HorizontalLayout {
+        spacing: 10px;
+        Btn {
+            horizontal-stretch: 1;
+            kind: 1;
+            icon: Icons.refresh;
+            text: "Sincronizar";
+            enabled: !Study.cloud-busy;
+            clicked => {
+                Study.cloud-sync();
+            }
+        }
+        Btn {
+            horizontal-stretch: 1;
+            kind: 2;
+            text: "Cerrar sesión";
+            clicked => {
+                Study.logout();
+            }
+        }
+    }
+    if Study.can-sync && Study.cloud-user == "": Eyebrow {
+        text: "MÓVIL POR CABLE";
+    }
+    if Study.can-sync && Study.cloud-user == "": Btn {
         kind: 2;
         icon: Icons.refresh;
         text: Study.sync-busy ? "Sincronizando…" : "Sincronizar con el móvil";
@@ -541,7 +615,7 @@ export component SettingsSheet inherits BottomSheet {
             Study.sync-phone();
         }
     }
-    if Study.can-sync && Study.sync-status != "": Text {
+    if Study.can-sync && Study.cloud-user == "" && Study.sync-status != "": Text {
         text: Study.sync-status;
         font-family: Ink.sans;
         font-size: 13px;

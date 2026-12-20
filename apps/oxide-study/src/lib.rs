@@ -1,4 +1,5 @@
 pub mod amd;
+pub mod cloud;
 pub mod exercise;
 pub mod ffi;
 pub mod frac;

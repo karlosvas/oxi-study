@@ -1,6 +1,7 @@
 pub mod cards;
 pub mod skills;
 pub mod lessons;
+pub mod manual;
 
 use std::sync::OnceLock;
 
@@ -87,6 +88,7 @@ pub fn subject() -> &'static Subject {
         lessons: lessons::all(),
         cards: cards::CARDS,
         questions: cards::QUESTIONS,
+        manual: manual::TESTS,
         methods: cards::METHOD,
         weeks: weeks(),
         deadlines: DEADLINES,

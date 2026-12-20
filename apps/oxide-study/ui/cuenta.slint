@@ -1,0 +1,133 @@
+import { Ink, Icons, Icon, Paper, IconBtn, Eyebrow, Btn, Field } from "kit.slint";
+import { Study } from "bridge.slint";
+
+export component AccountPage inherits Rectangle {
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    callback closed();
+    property <bool> open: Study.account-open;
+    property <length> col-w: min(root.width - 32px, 480px);
+    property <bool> ready: user.text != "" && pass.text != "" && !Study.login-busy;
+
+    function submit() {
+        if root.ready {
+            Study.login(user.text, pass.text);
+        }
+    }
+
+    changed open => {
+        if root.open {
+            pass.text = "";
+            user.focus-input();
+        } else {
+            root.closed();
+        }
+    }
+
+    x: root.open ? 0 : root.width;
+    animate x { duration: 480ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    visible: self.x < root.width;
+    clip: true;
+
+    Paper {
+        width: 100%;
+        height: 100%;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: Ink.shadow;
+    }
+    TouchArea { }
+
+    HorizontalLayout {
+        x: 8px;
+        y: root.inset-top + 4px;
+        width: root.width - 16px;
+        height: 52px;
+        spacing: 6px;
+        IconBtn {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.back;
+            label: "Volver";
+            clicked => {
+                Study.account-open = false;
+            }
+        }
+        Eyebrow {
+            horizontal-stretch: 1;
+            text: "CUENTA";
+        }
+    }
+
+    VerticalLayout {
+        x: (root.width - root.col-w) / 2;
+        y: root.inset-top + 70px;
+        width: root.col-w;
+        spacing: 14px;
+        alignment: start;
+
+        Rectangle {
+            height: 64px;
+            Rectangle {
+                x: 0;
+                width: 64px;
+                height: 64px;
+                border-radius: 20px;
+                background: Ink.accent.transparentize(0.88);
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    d: Icons.cloud;
+                    tint: Ink.accent;
+                    size: 34px;
+                }
+            }
+        }
+        Text {
+            text: "Inicia sesión";
+            font-family: Ink.serif;
+            font-size: 38px;
+            color: Ink.text;
+        }
+        Text {
+            text: "Tu progreso se guarda en tu cuenta. Entra con el mismo usuario en el PC y en el móvil y verás lo mismo en los dos.";
+            wrap: word-wrap;
+            font-family: Ink.sans;
+            font-size: 15px;
+            color: Ink.soft;
+        }
+        Rectangle {
+            height: 4px;
+        }
+        user := Field {
+            label: "Usuario";
+            enabled: !Study.login-busy;
+            accepted => {
+                pass.focus-input();
+            }
+        }
+        pass := Field {
+            label: "Contraseña";
+            password: true;
+            enabled: !Study.login-busy;
+            accepted => {
+                root.submit();
+            }
+        }
+        Text {
+            text: Study.login-error;
+            height: Study.login-error == "" ? 0px : self.preferred-height;
+            font-family: Ink.sans;
+            font-size: 14px;
+            color: Ink.bad;
+            overflow: elide;
+        }
+        Btn {
+            kind: 0;
+            icon: Icons.arrow;
+            text: Study.login-busy ? "Entrando…" : "Entrar";
+            enabled: root.ready;
+            clicked => {
+                root.submit();
+            }
+        }
+    }
+}
