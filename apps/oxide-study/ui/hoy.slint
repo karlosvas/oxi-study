@@ -1,5 +1,6 @@
 import { Ink, Anim, Icons, Icon, Panel, Btn, Tag, Meter, Arc, Eyebrow, Body, Serif, CountUp } from "kit.slint";
 import { Study } from "bridge.slint";
+import { Classes } from "clases.slint";
 
 component Stat inherits Panel {
     in property <string> icon;
@@ -245,6 +246,57 @@ export component HoyPage inherits Flickable {
             TouchArea {
                 clicked => {
                     Study.open-lesson(Study.next-lesson.key);
+                }
+            }
+        }
+
+        if Classes.available: Panel {
+            height: 84px;
+            delay: 260ms;
+            accessible-role: button;
+            accessible-label: "Mis clases";
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 10px;
+                spacing: 14px;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 14px;
+                    background: #ff9146.transparentize(0.6);
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        d: Icons.play;
+                        tint: Ink.text;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    Eyebrow {
+                        text: "MIS CLASES";
+                    }
+                    Text {
+                        text: Classes.summary;
+                        font-family: Ink.sans;
+                        font-weight: 500;
+                        font-size: 16px;
+                        color: Ink.text;
+                        overflow: elide;
+                    }
+                }
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    d: Icons.chevron;
+                    tint: Ink.faint;
+                }
+            }
+            TouchArea {
+                clicked => {
+                    Classes.open = true;
                 }
             }
         }

@@ -3,3 +3,7 @@
 .env
 .env.*
 .dev.vars*
+# Class recordings stay out of the repo
+*.mp4
+*.mkv
+*.webm

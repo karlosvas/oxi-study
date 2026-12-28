@@ -7,7 +7,7 @@ pub const LESSONS: &[Lesson] = &[
         topic: 6,
         title: "Maxwell y las ondas electromagnéticas",
         summary: "Las cuatro ecuaciones de Maxwell, el espectro electromagnético y la energía que transportan las ondas.",
-        skills: &["ffi.wave.lambda", "ffi.wave.spectrum"],
+        skills: &["ffi.wave.lambda", "ffi.wave.spectrum", "ffi.wave.amplitude"],
         blocks: &[
             P("Maxwell reunió en cuatro ecuaciones todo lo visto hasta ahora (Coulomb, Gauss, Ampère y Faraday), unificó electricidad y magnetismo en el *campo electromagnético* y dedujo que la luz es una onda electromagnética."),
             Math("#table(columns: 2, align: (left, left), stroke: none, [Gauss (eléctrico)], [$integral.cont arrow(E) dot d arrow(S) = Q slash epsilon_0$], [Gauss (magnético)], [$integral.cont arrow(B) dot d arrow(S) = 0$], [Faraday], [$integral.cont arrow(E) dot d arrow(l) = -(d Phi_B)/(d t)$], [Ampère-Maxwell], [$integral.cont arrow(B) dot d arrow(l) = mu_0 I + mu_0 epsilon_0 (d Phi_E)/(d t)$])"),
@@ -22,22 +22,6 @@ pub const LESSONS: &[Lesson] = &[
             Tip("Mayor frecuencia = menor longitud de onda = más energía por fotón. Por eso el UV quema y la radio no."),
             Check("¿Cuál tiene mayor frecuencia?", ["Microondas", "Luz roja", "Luz violeta"], 2, "Dentro del visible, el violeta tiene la $lambda$ más corta."),
             Check("¿Qué dice la ley de Gauss para el campo magnético?", ["Que el flujo por una superficie cerrada es nulo", "Que $arrow(B)$ es nulo dentro de un conductor", "Que $arrow(B)$ depende de $1/r^2$"], 0, "No hay monopolos: todas las líneas que entran, salen."),
-        ],
-    },
-    Lesson {
-        key: "f5.photons",
-        topic: 6,
-        title: "Fotones y efecto fotoeléctrico",
-        summary: "La luz también es partícula: energía del fotón, trabajo de extracción y energía cinética de los electrones.",
-        skills: &["ffi.photo"],
-        blocks: &[
-            P("Al iluminar un metal pueden salir electrones. La física clásica no explicaba por qué solo pasa por encima de cierta frecuencia, aunque la luz sea muy intensa. Einstein lo explicó en 1905: la luz llega en paquetes, los *fotones*."),
-            Math("$ E = h f = (h c)/lambda quad quad h = \"6,63\" dot 10^(-34) upright(\"J s\") $"),
-            Def("Ecuación de Einstein", "Cada fotón cede su energía a un electrón. Si supera el trabajo de extracción del metal $W_0$, el electrón sale con energía cinética máxima $E_c = h f - W_0$."),
-            P("La *frecuencia umbral* es $f_0 = W_0 slash h$: por debajo no sale ningún electrón, por mucha intensidad que haya. Más intensidad = más fotones = más electrones, pero no más rápidos."),
-            Ex("Luz de $200 upright(\"nm\")$ sobre cinc ($W_0 = \"4,3\" upright(\"eV\")$)", "$ E = (\"6,63\" dot 10^(-34) dot 3 dot 10^8)/(2 dot 10^(-7)) = \"9,95\" dot 10^(-19) upright(\"J\") = \"6,22\" upright(\"eV\") $\n$ E_c = \"6,22\" - \"4,3\" = \"1,92\" upright(\"eV\") $"),
-            Tip("Trabaja en eV: divide los julios entre $\"1,6\" dot 10^(-19)$. Atajo: $E [upright(\"eV\")] approx 1240 slash lambda [upright(\"nm\")]$."),
-            Check("Si se duplica la intensidad de la luz (misma frecuencia), la energía cinética máxima de los electrones…", ["Se duplica", "No cambia", "Se reduce"], 1, "Solo depende de $h f - W_0$; la intensidad cambia cuántos electrones salen."),
         ],
     },
 ];

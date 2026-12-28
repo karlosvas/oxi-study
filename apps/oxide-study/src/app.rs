@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use chrono::{Datelike, Local, NaiveDate, Timelike};
 use slint::{Color, ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
+use crate::classes;
 use crate::cloud;
 use crate::exercise::{Answer, Exercise};
 use crate::rng::Rng;
@@ -135,6 +136,7 @@ struct State {
     cloud_dirty: Cell<bool>,
     cloud_due: Instant,
     cloud_hold: Instant,
+    classes: Option<Rc<RefCell<classes::view::Room>>>,
 }
 
 impl State {
@@ -301,6 +303,7 @@ pub fn run(store: Store, role: Option<Role>) -> Result<(), slint::PlatformError>
         cloud_dirty: Cell::new(false),
         cloud_due: Instant::now(),
         cloud_hold: Instant::now(),
+        classes: None,
     };
     st.db = st.store.path();
     st.cloud_user = cloud::user(&st.store);
@@ -335,6 +338,16 @@ pub fn run(store: Store, role: Option<Role>) -> Result<(), slint::PlatformError>
     }
 
     bind(&ui, &state);
+    let db = state.borrow().db.clone();
+    let folder = db.as_deref().and_then(std::path::Path::parent).unwrap_or(std::path::Path::new(".")).join(classes::library::FOLDER);
+    let room = match db.map_or_else(Store::open_in_memory, |p| Store::open(&p)) {
+        Ok(store) => Some(classes::view::bind(&ui, store, folder, seed, state.borrow().subject.key)),
+        Err(e) => {
+            log::error!("no se pudieron abrir las clases: {e}");
+            None
+        }
+    };
+    state.borrow_mut().classes = room.clone();
 
     let cloud_timer = Timer::default();
     cloud_timer.start(TimerMode::Repeated, Duration::from_secs(5), {
@@ -370,7 +383,11 @@ pub fn run(store: Store, role: Option<Role>) -> Result<(), slint::PlatformError>
     start_motion_after_first_frame(&ui);
     #[cfg(not(target_os = "android"))]
     ui.window().set_maximized(true);
-    ui.run()
+    let result = ui.run();
+    if let Some(room) = room {
+        room.borrow_mut().save_position();
+    }
+    result
 }
 
 fn bind(ui: &AppWindow, state: &Rc<RefCell<State>>) {
@@ -749,6 +766,9 @@ fn bind(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         let s = ui.global::<Study>();
         s.set_page_open(false);
         s.set_reader_open(false);
+        if let Some(room) = &st.classes {
+            classes::view::choose_subject(&ui, &mut room.borrow_mut(), next.key);
+        }
         refresh_home(&ui, st);
     });
 }

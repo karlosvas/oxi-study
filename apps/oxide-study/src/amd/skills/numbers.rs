@@ -210,6 +210,126 @@ pub fn gen_primitive(rng: &mut Rng) -> Exercise {
         .distractors(int_distractors(g, rng, &[2, 3, 5, 6].map(|x| if x == g { g + 1 } else { x })))
 }
 
+/// Prime factors with their exponents.
+pub fn factorize(mut n: i64) -> Vec<(i64, u32)> {
+    let mut out = Vec::new();
+    let mut d = 2;
+    while n > 1 {
+        let mut k = 0;
+        while n % d == 0 {
+            n /= d;
+            k += 1;
+        }
+        if k > 0 {
+            out.push((d, k));
+        }
+        d += 1;
+    }
+    out
+}
+
+pub fn phi(n: i64) -> i64 {
+    factorize(n).iter().fold(n, |r, (p, _)| r / p * (p - 1))
+}
+
+fn factors_text(n: i64) -> String {
+    factorize(n).iter().map(|(p, k)| if *k == 1 { p.to_string() } else { format!("{p}^{k}") }).collect::<Vec<_>>().join(" dot ")
+}
+
+fn phi_steps(n: i64) -> String {
+    let f = factorize(n);
+    if let [(p, 1)] = f[..] {
+        return format!("${n}$ es primo, así que $phi({n}) = {p} - 1 = {}$.", p - 1);
+    }
+    let parts: Vec<String> = f.iter().map(|(p, _)| format!("(1 - 1/{p})")).collect();
+    format!("${n} = {}$, así que\n$ phi({n}) = {n} {} = {} $", factors_text(n), parts.join(" "), phi(n))
+}
+
+pub fn gen_phi(rng: &mut Rng) -> Exercise {
+    let n = *rng.pick(&[9, 10, 12, 14, 15, 16, 18, 20, 21, 24, 25, 27, 28, 30, 33, 35, 36, 40, 42, 45, 48, 50, 60, 72, 100, 13, 29, 31]);
+    let ans = phi(n);
+    Exercise::value("Calcula la función de Euler: cuántos números entre 1 y $n$ son coprimos con $n$.", ans)
+        .math(format!("phi({n})"))
+        .solution(format!("{}\n\nSe usa cada primo *una sola vez*, aunque esté elevado.", phi_steps(n)))
+        .distractors(int_distractors(ans, rng, &[n - 1, n / 2, ans * 2]))
+}
+
+pub fn gen_euler(rng: &mut Rng) -> Exercise {
+    let m = *rng.pick(&[8, 9, 10, 12, 14, 15, 16, 18, 20, 21]);
+    let a = loop {
+        let a = rng.range(2, 40);
+        if gcd(a, m) == 1 && a % m > 1 {
+            break a;
+        }
+    };
+    let f = phi(m);
+    let e = rng.range(f + 1, 200);
+    let (r, base) = (e % f, a % m);
+    let ans = pow_mod(a, e, m);
+    Exercise::value(format!("El módulo no es primo: usa el teorema de Euler. Da el resto (entre 0 y {}).", m - 1), ans)
+        .math(format!("{a}^({e}) mod {m}"))
+        .solution(format!(
+            "$gcd({a}, {m}) = 1$, así que ${a}^(phi({m})) equiv 1 space (mod {m})$.\n\n{}\n\nEl exponente se reduce módulo $phi({m}) = {f}$ y la base, módulo ${m}$:\n$ {e} = {} dot {f} + {r} quad => quad {a}^({e}) equiv {base}^({r}) equiv {ans} space (mod {m}) $",
+            phi_steps(m),
+            e / f
+        ))
+        .distractors(int_distractors(ans, rng, &[pow_mod(a, e % (m - 1), m), pow_mod(a, r + 1, m), modp(base * r, m)]))
+}
+
+pub fn gen_solutions(rng: &mut Rng) -> Exercise {
+    let (a, m, d) = loop {
+        let m = rng.range(6, 40);
+        let a = rng.range(2, m - 1);
+        let d = gcd(a, m);
+        if d > 1 || rng.chance(0.15) {
+            break (a, m, d);
+        }
+    };
+    let b = if rng.chance(0.65) { d * rng.range(1, (m - 1) / d) } else { rng.range(1, m - 1) };
+    let ans = if b % d == 0 { d } else { 0 };
+    let why = if ans == 0 {
+        format!("${d}$ no divide a ${b}$: *no hay ninguna solución*.")
+    } else {
+        let (a1, b1, m1) = (a / d, b / d, m / d);
+        let x = modp(inverse_mod(a1, m1).unwrap_or(0) * b1, m1);
+        let all: Vec<String> = (0..d).map(|k| (x + k * m1).to_string()).collect();
+        if d == 1 {
+            format!("Son coprimos: hay *una* solución módulo ${m}$, $x equiv {x}$.")
+        } else {
+            let left = if a1 == 1 { "x".to_string() } else { format!("{a1} x") };
+            let then = if a1 == 1 { String::new() } else { format!(", que da $x equiv {x} space (mod {m1})$") };
+            format!(
+                "${d}$ divide a ${b}$: hay *{d}* soluciones módulo ${m}$.\n\nDividiendo todo entre ${d}$: ${left} equiv {b1} space (mod {m1})${then}. Módulo ${m}$: ${}$.",
+                all.join(", ")
+            )
+        }
+    };
+    Exercise::value(format!("¿Cuántas soluciones módulo ${m}$ tiene esta congruencia? Si no tiene, escribe 0."), ans)
+        .math(format!("{a} x equiv {b} space (mod {m})"))
+        .solution(format!("$gcd({a}, {m}) = {d}$. {why}"))
+        .distractors(int_distractors(ans, rng, &[if ans == 0 { d } else { 0 }, 1, m / d]).into_iter().filter(|s| !s.contains('-')).collect())
+}
+
+pub fn gen_lcm(rng: &mut Rng) -> Exercise {
+    let (a, b, g) = loop {
+        let g = *rng.pick(&[2, 3, 4, 5, 6, 8, 9, 10, 12]);
+        let (x, y) = (rng.range(2, 12), rng.range(2, 12));
+        if gcd(x, y) == 1 && g * x * y <= 1500 {
+            break (g * x, g * y, g);
+        }
+    };
+    let l = a / g * b;
+    Exercise::value("Calcula el mínimo común múltiplo.", l)
+        .math(format!("\"mcm\"({a}, {b})"))
+        .solution(format!(
+            "$ {a} = {}, quad {b} = {} $\nEl mcm lleva *todos* los primos con el exponente *mayor*: ${}$.\n\nTambién sale con el mcd, porque $a b = gcd(a, b) dot \"mcm\"(a, b)$:\n$ ({a} dot {b})/{g} = {l} $",
+            factors_text(a),
+            factors_text(b),
+            factors_text(l)
+        ))
+        .distractors(int_distractors(l, rng, &[a * b, g, l * 2]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,5 +342,7 @@ mod tests {
         assert_eq!(euclid_steps(48, 18).0, 6);
         assert_eq!((2..7).find(|a| order(*a, 7) == 6), Some(3));
         assert!(is_prime(43) && !is_prime(91));
+        assert!((1..200).all(|n| phi(n) == (1..=n).filter(|k| gcd(*k, n) == 1).count() as i64));
+        assert_eq!(factors_text(360), "2^3 dot 3^2 dot 5");
     }
 }

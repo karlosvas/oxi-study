@@ -76,6 +76,21 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX attempt_cloud ON attempt(cloud) WHERE cloud = 0;
     CREATE INDEX review_cloud ON review(cloud) WHERE cloud = 0;
     CREATE INDEX exam_cloud ON exam(cloud) WHERE cloud = 0;",
+    "CREATE TABLE class (
+        id       TEXT PRIMARY KEY,
+        name     TEXT NOT NULL,
+        video    TEXT NOT NULL,
+        outline  TEXT NOT NULL DEFAULT '',
+        cues     TEXT NOT NULL DEFAULT '',
+        position REAL NOT NULL DEFAULT 0
+    );
+    CREATE TABLE class_answer (
+        class   TEXT NOT NULL REFERENCES class(id) ON DELETE CASCADE,
+        chapter TEXT NOT NULL,
+        correct INTEGER NOT NULL,
+        PRIMARY KEY (class, chapter)
+    );",
+    "ALTER TABLE class ADD COLUMN subject TEXT NOT NULL DEFAULT 'amd';",
 ];
 
 const NEW_UID: &str = "(SELECT value FROM settings WHERE key = 'device') || '-' || lower(hex(randomblob(8)))";
@@ -164,6 +179,9 @@ fn parse_day(s: &str) -> NaiveDate {
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
+
+/// The first version with everything that `SYNCED` needs. Classes stay on each device, so their tables don't count.
+const SYNC_VERSION: i64 = 6;
 
 const SYNCED: [(&str, &str); 3] = [
     ("attempt", "day, skill, seed, correct, mode, hinted, at, uid"),
@@ -412,7 +430,7 @@ impl Store {
 
     fn merge_attached(&self) -> Result<Merged> {
         let version: i64 = self.conn.query_row("PRAGMA other.user_version", [], |r| r.get(0))?;
-        if version < MIGRATIONS.len() as i64 {
+        if version < SYNC_VERSION {
             return Err(rusqlite::Error::InvalidQuery);
         }
         self.fill_uids()?;
@@ -499,6 +517,64 @@ pub fn streak(days: &[NaiveDate], today: NaiveDate) -> u32 {
     n
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClassRow {
+    pub id: String,
+    pub name: String,
+    pub video: String,
+    pub outline: String,
+    pub cues: String,
+    pub position: f64,
+    pub subject: String,
+}
+
+impl Store {
+    pub fn classes(&self) -> Result<Vec<ClassRow>> {
+        let mut stmt = self.conn.prepare("SELECT id, name, video, outline, cues, position, subject FROM class ORDER BY rowid")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(ClassRow { id: r.get(0)?, name: r.get(1)?, video: r.get(2)?, outline: r.get(3)?, cues: r.get(4)?, position: r.get(5)?, subject: r.get(6)? })
+        })?;
+        rows.collect()
+    }
+
+    /// Keeps the position and the answers if the class was already there.
+    pub fn save_class(&self, c: &ClassRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO class (id, name, video, outline, cues, position, subject) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, video = excluded.video, outline = excluded.outline, cues = excluded.cues,
+                subject = excluded.subject",
+            params![c.id, c.name, c.video, c.outline, c.cues, c.position, c.subject],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_class_position(&self, id: &str, position: f64) -> Result<()> {
+        self.conn.execute("UPDATE class SET position = ?2 WHERE id = ?1", params![id, position])?;
+        Ok(())
+    }
+
+    pub fn delete_class(&self, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM class WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn answer_class(&self, id: &str, chapter: &str, correct: bool) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO class_answer (class, chapter, correct) VALUES (?1, ?2, ?3)
+             ON CONFLICT(class, chapter) DO UPDATE SET correct = excluded.correct",
+            params![id, chapter, correct],
+        )?;
+        Ok(())
+    }
+
+    /// By class and chapter title.
+    pub fn class_answers(&self) -> Result<HashMap<(String, String), bool>> {
+        let mut stmt = self.conn.prepare("SELECT class, chapter, correct FROM class_answer")?;
+        let rows = stmt.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?;
+        rows.collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -570,6 +646,23 @@ mod tests {
     }
 
     #[test]
+    fn classes_keep_progress_when_imported_again() {
+        let s = Store::open_in_memory().unwrap();
+        let mut c = ClassRow { id: "clase8".into(), name: "Clase 8".into(), video: "a.mp4".into(), ..Default::default() };
+        s.save_class(&c).unwrap();
+        s.set_class_position("clase8", 12.5).unwrap();
+        s.answer_class("clase8", "Primos", false).unwrap();
+        s.answer_class("clase8", "Primos", true).unwrap();
+        c.name = "Otra".into();
+        s.save_class(&c).unwrap();
+        let rows = s.classes().unwrap();
+        assert_eq!((rows.len(), rows[0].name.as_str(), rows[0].position), (1, "Otra", 12.5));
+        assert!(s.class_answers().unwrap()[&("clase8".to_string(), "Primos".to_string())]);
+        s.delete_class("clase8").unwrap();
+        assert!(s.classes().unwrap().is_empty() && s.class_answers().unwrap().is_empty());
+    }
+
+    #[test]
     fn settings_roundtrip() {
         let s = Store::open_in_memory().unwrap();
         assert_eq!(s.setting("theme").unwrap(), None);
@@ -601,6 +694,20 @@ mod tests {
         assert_eq!(s.new_cards_on(day(28)).unwrap(), 1);
         assert_eq!(s.new_cards_on(day(29)).unwrap(), 0);
         assert_eq!(s.reviews_on(day(29)).unwrap(), 1);
+    }
+
+    #[test]
+    fn merges_with_a_device_without_classes() {
+        let path = std::env::temp_dir().join(format!("oxide-study-older-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let older = Store::open(&path).unwrap();
+        older.add_attempt(day(27), "num.gcd", 1, true, false, Mode::Practice).unwrap();
+        older.conn.execute_batch("DROP TABLE class_answer; DROP TABLE class;").unwrap();
+        older.conn.pragma_update(None, "user_version", SYNC_VERSION).unwrap();
+        drop(older);
+        let s = Store::open_in_memory().unwrap();
+        assert_eq!(s.merge(&path).unwrap(), Merged { received: 1, sent: 0 });
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

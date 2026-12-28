@@ -32,6 +32,8 @@ ndk-context = "0.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 slint = { workspace = true, features = ["backend-winit", "renderer-femtovg"] }
+libloading = "0.8"
+rfd = "0.15"
 
 [dev-dependencies]
 slint = { workspace = true, features = ["renderer-software", "software-renderer-path", "software-renderer-systemfonts"] }

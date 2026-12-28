@@ -1,6 +1,7 @@
 pub mod circuits;
 pub mod electric;
 pub mod magnetic;
+pub mod optics;
 pub mod vectors;
 pub mod waves;
 
@@ -76,5 +77,12 @@ pub const SKILLS: &[Skill] = &[
     Skill { key: "ffi.ac.react", topic: 8, name: "Reactancias", generate: circuits::gen_reactance },
     Skill { key: "ffi.ac.impedance", topic: 8, name: "Impedancia de un RLC", generate: circuits::gen_impedance },
     Skill { key: "ffi.ac.resonance", topic: 8, name: "Resonancia", generate: circuits::gen_resonance },
-    Skill { key: "ffi.photo", topic: 6, name: "Efecto fotoeléctrico", generate: waves::gen_photo },
+    Skill { key: "ffi.photo", topic: 9, name: "Fotoeléctrico con longitud de onda", generate: waves::gen_photo },
+    Skill { key: "ffi.photo.photon", topic: 9, name: "Energía de un fotón", generate: optics::gen_photon },
+    Skill { key: "ffi.photo.threshold", topic: 9, name: "Frecuencia umbral", generate: optics::gen_threshold },
+    Skill { key: "ffi.photo.kinetic", topic: 9, name: "Energía cinética del electrón", generate: optics::gen_kinetic },
+    Skill { key: "ffi.wave.amplitude", topic: 6, name: "Amplitudes e intensidad de una onda", generate: optics::gen_amplitude },
+    Skill { key: "ffi.ac.transformer", topic: 8, name: "Transformadores", generate: optics::gen_transformer },
+    Skill { key: "ffi.ac.coil", topic: 8, name: "Inductancia de una bobina real", generate: optics::gen_coil },
+    Skill { key: "ffi.spice", topic: 8, name: "SPICE", generate: optics::gen_spice },
 ];

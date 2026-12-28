@@ -5,8 +5,10 @@ import { TemasPage, TopicPage, SettingsSheet } from "temas.slint";
 import { SessionView } from "session.slint";
 import { ReaderView } from "reader.slint";
 import { AccountPage } from "cuenta.slint";
+import { ClassesPage, Classes, Slate, ClassTab, ChapterRow, Stretch, OptionRow, QuestionView, FoundRow } from "clases.slint";
 
-export { Ink, Anim, Study }
+export { Ink, Anim, Study, Classes, Slate }
+export { ClassTab, ChapterRow, Stretch, OptionRow, QuestionView, FoundRow }
 export { TopicRow, SkillRow, LessonRow, WeakRow, DeadlineRow, Rich, BlockView, Swatch }
 
 export component AppWindow inherits Window {
@@ -34,7 +36,9 @@ export component AppWindow inherits Window {
     }
 
     function scroll(d: length) {
-        if Study.session-open {
+        if Classes.open {
+            classes.scroll-by(d);
+        } else if Study.session-open {
             session.scroll-by(d);
         } else if Study.reader-open {
             reader.scroll-by(d);
@@ -51,6 +55,32 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
+            if Classes.open {
+                if event.text == Key.Back || event.text == Key.Escape {
+                    if Classes.full {
+                        Classes.set-full(false);
+                    } else {
+                        Classes.open = false;
+                    }
+                    return accept;
+                }
+                if event.text == Key.Space {
+                    Classes.toggle();
+                    return accept;
+                }
+                if event.text == Key.LeftArrow || event.text == Key.RightArrow {
+                    Classes.step(event.text == Key.LeftArrow ? -5 : 5);
+                    return accept;
+                }
+                if (event.text == "t" || event.text == "T") && Classes.roomy && !Classes.full {
+                    Classes.set-cinema(!Classes.cinema);
+                    return accept;
+                }
+                if event.text == "f" || event.text == "F" {
+                    Classes.set-full(!Classes.full);
+                    return accept;
+                }
+            }
             if event.text == Key.Back || event.text == Key.Escape {
                 if Study.account-open {
                     Study.account-open = false;
@@ -252,6 +282,17 @@ export component AppWindow inherits Window {
             height: root.height;
             inset-top: root.inset-top;
             inset-bottom: root.inset-bottom;
+        }
+
+        classes := ClassesPage {
+            y: 0;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+            closed => {
+                keys.focus();
+            }
         }
     }
 }
