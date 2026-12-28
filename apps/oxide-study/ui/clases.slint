@@ -1,0 +1,1319 @@
+import "fonts/IBMPlexSans-Regular.ttf";
+import "fonts/IBMPlexSans-Medium.ttf";
+import "fonts/IBMPlexSans-Bold.ttf";
+import "fonts/BricolageGrotesque-SemiBold.ttf";
+import { Palette } from "std-widgets.slint";
+import { Icons, Icon } from "kit.slint";
+import { Rich } from "bridge.slint";
+
+export struct ClassTab {
+    name: string,
+    score: string,
+    active: bool,
+}
+
+export struct ChapterRow {
+    index: int,
+    time: string,
+    title: string,
+    tex: Rich,
+    state: string,
+    mark: int,
+    filler: bool,
+    here: bool,
+}
+
+export struct Stretch {
+    from: float,
+    to: float,
+    mark: int,
+    filler: bool,
+    here: bool,
+}
+
+export struct OptionRow {
+    text: Rich,
+    mark: int,
+}
+
+export struct QuestionView {
+    shown: bool,
+    text: Rich,
+    options: [OptionRow],
+    done: bool,
+    right: bool,
+    result: Rich,
+}
+
+export struct FoundRow {
+    class: int,
+    at: float,
+    place: string,
+    text: string,
+}
+
+export global Slate {
+    out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+    out property <color> back: root.dark ? #0e2226 : #eef3f2;
+    out property <color> panel: root.dark ? #163036 : #ffffff;
+    out property <color> high: root.dark ? #21434a : #dbe5e4;
+    out property <color> chalk: root.dark ? #e9f1ee : #10272b;
+    out property <color> soft: root.dark ? #9db5b5 : #4b6366;
+    out property <color> orange: root.dark ? #ff9146 : #b84a00;
+    out property <color> fill: #ff9146;
+    out property <color> ink: #1f1005;
+    out property <color> good: root.dark ? #7ed6ae : #0b6e4c;
+    out property <color> bad: root.dark ? #ff9aa8 : #b3243f;
+    out property <color> stretch: root.high.mix(root.chalk, 0.84);
+    out property <string> sans: "IBM Plex Sans";
+    out property <string> title: "Bricolage Grotesque";
+}
+
+export global Classes {
+    in property <bool> available;
+    in-out property <bool> open;
+    in-out property <bool> full;
+    in property <bool> cinema;
+    /// Cinema mode only makes sense when there is something beside the video.
+    in-out property <bool> roomy;
+    in property <[ClassTab]> tabs;
+    in property <string> summary;
+
+    in property <image> frame;
+    in property <bool> playing;
+    in property <string> player-error;
+    in property <float> at;
+    in property <float> length: 1;
+    in property <string> clock;
+    in property <string> caption;
+    in property <bool> captions;
+    in property <float> volume: 100;
+
+    in property <bool> ready;
+    in property <int> here;
+    in property <[Stretch]> stretches;
+    in property <[ChapterRow]> chapters-a;
+    in property <[ChapterRow]> chapters-b;
+    in property <string> now-title;
+    in property <string> now-range;
+    in property <string> total;
+    in property <[string]> speeds;
+    in property <int> speed;
+    in property <bool> skip;
+    in property <bool> ask;
+
+    in property <Rich> title;
+    in property <Rich> notes;
+    in property <Rich> warning;
+    in property <bool> filler;
+    in property <QuestionView> question;
+    in property <bool> called;
+    in property <int> call;
+    in property <int> top;
+
+    in property <string> cues-status;
+    in property <bool> has-cues;
+    in property <bool> asked-claude;
+    in property <bool> remaking;
+    in property <string> busy;
+    in property <string> error;
+    in property <string> note;
+
+    in property <[FoundRow]> found;
+    in property <string> found-note;
+
+    in property <QuestionView> review;
+    in property <string> review-note;
+
+    callback enter();
+    callback leave();
+    callback measure(length, length, length);
+    callback restyle();
+    callback pick(int);
+    callback toggle();
+    callback go(int);
+    callback seek(float);
+    callback step(float);
+    callback set-speed(int);
+    callback set-skip(bool);
+    callback set-ask(bool);
+    callback set-captions(bool);
+    callback set-volume(float);
+    callback set-full(bool);
+    callback set-cinema(bool);
+    callback choose(int);
+    callback onwards();
+    callback doubt();
+    callback search(string);
+    callback visit(int, float);
+    callback start-review(bool);
+    callback review-choose(int);
+    callback review-next();
+    callback upload();
+    callback add-cues();
+    callback add-outline();
+    pure callback prompt() -> string;
+    callback open-claude();
+    callback use-outline(string);
+    callback remake(bool);
+    callback remove();
+    callback imported(bool, string, string);
+    callback cues-read(string, string);
+    callback outline-read(string, string);
+}
+
+component Words inherits Text {
+    font-family: Slate.sans;
+    font-size: 17px;
+    color: Slate.chalk;
+}
+
+component Heading inherits Text {
+    font-family: Slate.title;
+    font-weight: 600;
+    font-size: 24px;
+    color: Slate.chalk;
+}
+
+component Pic inherits Rectangle {
+    in property <Rich> rich;
+    height: root.rich.h * 1px;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.rich.img;
+        image-fit: fill;
+    }
+}
+
+component Push inherits Rectangle {
+    in property <string> text;
+    in property <string> extra;
+    in property <bool> strong;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 42px;
+    preferred-width: row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    opacity: root.enabled ? 1 : 0.5;
+    background: root.strong ? (touch.has-hover ? Slate.fill.mix(white, 0.82) : Slate.fill) : (touch.has-hover ? Slate.high.mix(Slate.chalk, 0.86) : Slate.high);
+    animate background { duration: 150ms; }
+    accessible-role: button;
+    accessible-label: root.text + (root.extra == "" ? "" : " " + root.extra);
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 10px;
+        alignment: center;
+        Words {
+            text: root.text;
+            font-size: 16px;
+            font-weight: 500;
+            color: root.strong ? Slate.ink : Slate.chalk;
+            vertical-alignment: center;
+        }
+        if root.extra != "": Words {
+            text: root.extra;
+            font-size: 14px;
+            color: root.strong ? Slate.ink : Slate.soft;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component Tick inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback toggled(bool);
+    height: 30px;
+    preferred-width: row.preferred-width;
+    horizontal-stretch: 0;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checked: root.on;
+    accessible-action-default => {
+        root.toggled(!root.on);
+    }
+    row := HorizontalLayout {
+        spacing: 8px;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            background: root.on ? Slate.fill : transparent;
+            border-width: root.on ? 0px : 1.5px;
+            border-color: Slate.soft;
+            if root.on: Icon {
+                x: 1px;
+                y: 1px;
+                size: 16px;
+                weight: 2.5px;
+                d: Icons.check;
+                tint: Slate.ink;
+            }
+        }
+        Words {
+            text: root.text;
+            font-size: 16px;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled(!root.on);
+        }
+    }
+}
+
+component Glyph inherits Rectangle {
+    in property <string> d;
+    in property <string> label;
+    in property <bool> solid;
+    in property <color> tint: white;
+    in property <length> size: 22px;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+    width: root.size + 16px;
+    height: root.size + 16px;
+    border-radius: 6px;
+    background: touch.has-hover ? #ffffff30 : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Path {
+        x: 8px;
+        y: 8px;
+        width: root.size;
+        height: root.size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.d;
+        fill: root.solid ? root.tint : transparent;
+        stroke: root.tint;
+        stroke-width: root.solid ? 0px : 2px;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component VideoBox inherits Rectangle {
+    callback touched();
+    background: black;
+    clip: true;
+    property <bool> bar: !Classes.playing || under.has-hover || line.has-hover || play.hovered || cc.hovered || cinema.hovered || full.hovered || sound.has-hover;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: Classes.frame;
+        image-fit: contain;
+    }
+    if Classes.player-error != "": Words {
+        width: parent.width - 80px;
+        text: Classes.player-error;
+        color: white;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+    under := TouchArea {
+        clicked => {
+            root.touched();
+            Classes.toggle();
+        }
+        double-clicked => {
+            Classes.set-full(!Classes.full);
+        }
+    }
+    if Classes.caption != "": Rectangle {
+        y: parent.height - self.height - (root.bar ? 66px : 18px);
+        width: min(parent.width - 60px, words.preferred-width + 28px);
+        height: words.preferred-height + 10px;
+        border-radius: 6px;
+        background: #000000c0;
+        words := Words {
+            x: 14px;
+            y: 5px;
+            width: parent.width - 28px;
+            text: Classes.caption;
+            color: white;
+            font-size: Classes.full ? 26px : 18px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+    if !Classes.playing && Classes.player-error == "": Rectangle {
+        width: 76px;
+        height: 76px;
+        border-radius: 38px;
+        background: Slate.fill;
+        Path {
+            x: 25px;
+            y: 22px;
+            width: 32px;
+            height: 32px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M4 2 L22 12 L4 22 Z";
+            fill: Slate.ink;
+        }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: 58px;
+        opacity: root.bar ? 1 : 0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: 180ms; }
+        background: @linear-gradient(0deg, #000000d0 0%, #00000000 100%);
+        line := TouchArea {
+            x: 14px;
+            y: 0;
+            width: parent.width - 28px;
+            height: 16px;
+            mouse-cursor: pointer;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    Classes.seek(clamp(self.mouse-x / self.width, 0, 1) * Classes.length);
+                }
+            }
+            moved => {
+                if self.pressed {
+                    Classes.seek(clamp(self.mouse-x / self.width, 0, 1) * Classes.length);
+                }
+            }
+            Rectangle {
+                y: 6px;
+                height: 4px;
+                border-radius: 2px;
+                background: #ffffff50;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(Classes.at / max(1, Classes.length), 0, 1);
+                    border-radius: 2px;
+                    background: Slate.fill;
+                }
+            }
+        }
+        HorizontalLayout {
+            x: 10px;
+            y: 16px;
+            width: parent.width - 20px;
+            height: 38px;
+            spacing: 6px;
+            play := Glyph {
+                solid: true;
+                label: Classes.playing ? "Parar" : "Reproducir";
+                d: Classes.playing ? "M5 3 H10 V21 H5 Z M14 3 H19 V21 H14 Z" : "M5 3 L21 12 L5 21 Z";
+                clicked => {
+                    Classes.toggle();
+                }
+            }
+            Words {
+                text: Classes.clock;
+                color: white;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+            Rectangle { }
+            Glyph {
+                label: "Volumen";
+                d: "M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9 A4 4 0 0 1 16.5 15";
+                tint: Classes.volume > 0 ? white : #ffffff80;
+                clicked => {
+                    Classes.set-volume(Classes.volume > 0 ? 0 : 100);
+                }
+            }
+            sound := TouchArea {
+                width: 80px;
+                mouse-cursor: pointer;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        Classes.set-volume(clamp(self.mouse-x / self.width, 0, 1) * 100);
+                    }
+                }
+                moved => {
+                    if self.pressed {
+                        Classes.set-volume(clamp(self.mouse-x / self.width, 0, 1) * 100);
+                    }
+                }
+                Rectangle {
+                    height: 4px;
+                    border-radius: 2px;
+                    background: #ffffff50;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * Classes.volume / 100;
+                        border-radius: 2px;
+                        background: white;
+                    }
+                }
+            }
+            cc := Glyph {
+                label: "Subtítulos";
+                visible: Classes.has-cues;
+                d: "M3 5 H21 V19 H3 Z M6.5 14.5 H12 M14.5 14.5 H17.5 M6.5 11 H9";
+                tint: Classes.captions ? Slate.fill : white;
+                clicked => {
+                    Classes.set-captions(!Classes.captions);
+                }
+            }
+            cinema := Glyph {
+                property <bool> on: Classes.roomy && !Classes.full;
+                visible: self.on;
+                width: self.on ? self.size + 16px : 0px;
+                label: Classes.cinema ? "Vista normal" : "Modo cine";
+                d: Classes.cinema ? "M5 6 H19 V18 H5 Z" : "M2 6 H22 V18 H2 Z";
+                clicked => {
+                    Classes.set-cinema(!Classes.cinema);
+                }
+            }
+            full := Glyph {
+                label: "Pantalla completa";
+                d: Classes.full ? "M9 4 V9 H4 M15 4 V9 H20 M9 20 V15 H4 M15 20 V15 H20" : "M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15";
+                clicked => {
+                    Classes.set-full(!Classes.full);
+                }
+            }
+        }
+    }
+}
+
+component Timeline inherits Rectangle {
+    property <length> gap: 3px;
+    property <length> usable: max(1px, root.width - root.gap * max(0, Classes.stretches.length - 1));
+    property <Stretch> here: Classes.stretches[Classes.here];
+    height: 16px;
+
+    function left(s: Stretch, i: int) -> length {
+        return root.usable * (s.from / max(1, Classes.length)) + i * root.gap;
+    }
+    function wide(s: Stretch) -> length {
+        return max(3px, root.usable * ((s.to - s.from) / max(1, Classes.length)));
+    }
+
+    for s[i] in Classes.stretches: Rectangle {
+        x: root.left(s, i);
+        width: root.wide(s);
+        height: 100%;
+        clip: s.filler;
+        border-top-left-radius: i == 0 ? 6px : 0px;
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: i == Classes.stretches.length - 1 ? 6px : 0px;
+        border-bottom-right-radius: self.border-top-right-radius;
+        background: s.here ? Slate.fill : s.mark == 1 ? Slate.good : s.mark == 2 ? Slate.bad : s.filler ? transparent : touch.has-hover ? Slate.stretch.brighter(0.25) : Slate.stretch;
+        if s.filler && !s.here: Rectangle {
+            for k in Math.ceil(root.wide(s) / 8px) + 3: Path {
+                x: k * 8px - 20px;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: "M0 16 L16 0";
+                stroke: touch.has-hover ? Slate.soft : Slate.stretch;
+                stroke-width: 2px;
+            }
+        }
+        touch := TouchArea {
+            y: -8px;
+            height: parent.height + 16px;
+            mouse-cursor: pointer;
+            clicked => {
+                Classes.go(i);
+            }
+        }
+    }
+    Rectangle {
+        x: root.left(root.here, Classes.here) + root.wide(root.here) * clamp((Classes.at - root.here.from) / max(0.1, root.here.to - root.here.from), 0, 1) - 1px;
+        y: -6px;
+        width: 3px;
+        height: parent.height + 12px;
+        border-radius: 1.5px;
+        background: Slate.chalk;
+    }
+}
+
+component Chapter inherits Rectangle {
+    in property <ChapterRow> chapter;
+    border-radius: 8px;
+    background: root.chapter.here ? Slate.fill : touch.has-hover ? Slate.panel : transparent;
+    accessible-role: button;
+    accessible-label: root.chapter.time + " " + root.chapter.title;
+    accessible-action-default => {
+        Classes.go(root.chapter.index);
+    }
+    HorizontalLayout {
+        padding: 7px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Words {
+            width: 62px;
+            text: root.chapter.time;
+            color: root.chapter.here ? Slate.ink : Slate.soft;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            if root.chapter.tex.h > 0: Pic {
+                rich: root.chapter.tex;
+            }
+            if root.chapter.tex.h == 0: Words {
+                text: root.chapter.title;
+                wrap: word-wrap;
+                font-weight: root.chapter.here ? 500 : 400;
+                color: root.chapter.here ? Slate.ink : root.chapter.filler ? Slate.soft : Slate.chalk;
+            }
+        }
+        Text {
+            text: root.chapter.state;
+            font-family: root.chapter.mark > 0 ? "DejaVu Sans" : Slate.sans;
+            font-size: 14px;
+            color: root.chapter.here ? Slate.ink : root.chapter.mark == 1 ? Slate.good : root.chapter.mark == 2 ? Slate.bad : Slate.soft;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Classes.go(root.chapter.index);
+        }
+    }
+}
+
+component Question inherits VerticalLayout {
+    in property <QuestionView> q;
+    callback choose(int);
+    spacing: 9px;
+    alignment: start;
+    Pic {
+        rich: root.q.text;
+    }
+    for o[i] in root.q.options: Rectangle {
+        height: o.text.h * 1px + 20px;
+        border-radius: 8px;
+        background: o.mark == 1 ? Slate.good : o.mark == 2 ? Slate.bad : touch.has-hover && !root.q.done ? Slate.high.mix(Slate.fill, 0.72) : Slate.high;
+        animate background { duration: 150ms; }
+        accessible-role: button;
+        accessible-label: "Opción " + (i + 1);
+        accessible-action-default => {
+            root.choose(i);
+        }
+        Pic {
+            x: 16px;
+            y: 10px;
+            width: parent.width - 32px;
+            rich: o.text;
+        }
+        touch := TouchArea {
+            enabled: !root.q.done;
+            mouse-cursor: pointer;
+            clicked => {
+                root.choose(i);
+            }
+        }
+    }
+    if root.q.done: Rectangle {
+        height: root.q.result.h * 1px + (root.q.right ? 8px : 28px);
+        border-radius: 8px;
+        background: root.q.right ? transparent : Slate.panel;
+        Pic {
+            x: root.q.right ? 0px : 20px;
+            y: root.q.right ? 4px : 14px;
+            width: parent.width - 2 * self.x;
+            rich: root.q.result;
+        }
+    }
+}
+
+component Row inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+}
+
+component Setup inherits VerticalLayout {
+    spacing: 14px;
+    alignment: start;
+
+    function copy-prompt() {
+        clip.text = Classes.prompt();
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+        Classes.open-claude();
+    }
+    function paste-outline() {
+        clip.text = "";
+        clip.paste();
+        Classes.use-outline(clip.text);
+        clip.text = "";
+    }
+
+    Heading {
+        font-size: 30px;
+        text: Classes.remaking ? "Cambiar los capítulos" : "Faltan los capítulos";
+        wrap: word-wrap;
+    }
+    Words {
+        text: "Claude lee lo que se dice en la clase y escribe los temas con sus minutos, los apuntes y las preguntas. Con tu cuenta de Claude, sin pagar nada más.";
+        wrap: word-wrap;
+        color: Slate.soft;
+    }
+    Heading {
+        font-size: 20px;
+        text: "1. Subtítulos";
+    }
+    Words {
+        text: Classes.cues-status;
+        wrap: word-wrap;
+    }
+    Row {
+        Push {
+            text: Classes.has-cues ? "Cambiar subtítulos" : "Añadir subtítulos";
+            strong: !Classes.has-cues;
+            clicked => {
+                Classes.add-cues();
+            }
+        }
+    }
+    Heading {
+        font-size: 20px;
+        text: "2. Pídeselo a Claude";
+    }
+    Words {
+        text: Classes.asked-claude ? "Copiado. En la página de Claude, pega con Ctrl+V y envía." : "Se copia todo y se abre Claude. Allí solo tienes que pegar con Ctrl+V y enviar.";
+        wrap: word-wrap;
+        color: Classes.asked-claude ? Slate.good : Slate.chalk;
+    }
+    Row {
+        Push {
+            text: "Copiar y abrir Claude";
+            enabled: Classes.has-cues;
+            strong: Classes.has-cues && !Classes.asked-claude;
+            clicked => {
+                root.copy-prompt();
+            }
+        }
+    }
+    Heading {
+        font-size: 20px;
+        text: "3. Trae la respuesta";
+    }
+    Words {
+        text: "Copia el JSON que te dé Claude y pégalo aquí, o elige el archivo si lo has descargado.";
+        wrap: word-wrap;
+    }
+    Row {
+        Push {
+            text: "Pegar respuesta";
+            strong: Classes.asked-claude;
+            clicked => {
+                root.paste-outline();
+            }
+        }
+        Push {
+            text: "Elegir archivo";
+            clicked => {
+                Classes.add-outline();
+            }
+        }
+        if Classes.remaking: Push {
+            text: "Cancelar";
+            clicked => {
+                Classes.remake(false);
+            }
+        }
+    }
+    Rectangle {
+        height: 0px;
+        clip: true;
+        clip := TextInput {
+            width: 100px;
+            height: 20px;
+            single-line: false;
+        }
+    }
+}
+
+export component ClassesPage inherits Rectangle {
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    callback closed();
+
+    property <bool> open: Classes.open;
+    property <bool> wide: root.width >= 1024px;
+    property <length> pad: root.wide ? 32px : 16px;
+    property <length> all: min(root.width - 2 * root.pad, 1496px);
+    property <length> x0: (root.width - root.all) / 2;
+    property <length> left-w: root.wide ? (root.all - 32px) * 0.608 : root.all;
+    property <length> right-w: root.wide ? root.all - 32px - root.left-w : root.all;
+    property <bool> cinema: root.wide && Classes.cinema;
+    property <length> video-w: root.cinema ? root.all : root.left-w;
+    /// In cinema mode the timeline stays in view under the video.
+    property <length> video-h: root.cinema ? min(root.all * 9 / 16, max(320px, root.height - root.inset-top - 260px)) : root.left-w * 9 / 16;
+    property <length> frame-w: min(root.video-w, root.video-h * 16 / 9);
+    property <bool> two: root.left-w >= 760px;
+    property <length> list-w: root.two ? (root.left-w - 16px) / 2 : root.left-w;
+    /// The second half goes under the first when there is a single column.
+    property <[ChapterRow]> rest: root.two ? [] : Classes.chapters-b;
+    property <bool> any: Classes.tabs.length > 0;
+    property <bool> sure;
+    property <bool> dark: Slate.dark;
+
+    public function scroll-by(d: length) {
+        page.content-y = clamp(page.content-y - d, min(0px, page.height - page.content-height), 0px);
+    }
+    function measure() {
+        Classes.measure(root.frame-w, root.right-w, root.list-w);
+    }
+
+    changed open => {
+        if root.open {
+            root.measure();
+            Classes.enter();
+        } else {
+            Classes.leave();
+            root.closed();
+        }
+    }
+    changed left-w => {
+        root.measure();
+    }
+    changed frame-w => {
+        root.measure();
+    }
+    changed wide => {
+        Classes.roomy = root.wide;
+    }
+    init => {
+        Classes.roomy = root.wide;
+    }
+    changed list-w => {
+        root.measure();
+    }
+    changed dark => {
+        Classes.restyle();
+    }
+    property <int> top: Classes.top;
+    changed top => {
+        page.content-y = 0px;
+        root.sure = false;
+    }
+    property <int> call: Classes.call;
+    changed call => {
+        // Bring the question into view, without leaving its heading above the window.
+        page.content-y = clamp(min(page.content-y, page.height - (panel.y + panel.height + 24px)), max(-(panel.y + question.y - 24px), min(0px, page.height - page.content-height)), 0px);
+    }
+
+    x: root.open ? 0 : root.width;
+    animate x { duration: 420ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    visible: self.x < root.width;
+    background: Slate.back;
+    clip: true;
+    TouchArea { }
+
+    page := Flickable {
+        y: root.inset-top;
+        width: root.width;
+        height: root.height - self.y;
+        content-width: self.width;
+        content-height: body.y + body.height + 60px + root.inset-bottom;
+
+        head := HorizontalLayout {
+            x: root.x0 - 8px;
+            y: 18px;
+            width: root.all + 8px;
+            height: 46px;
+            spacing: 8px;
+            Glyph {
+                y: (parent.height - self.height) / 2;
+                d: Icons.back;
+                tint: Slate.chalk;
+                label: "Volver";
+                clicked => {
+                    Classes.open = false;
+                }
+            }
+            Heading {
+                horizontal-stretch: 1;
+                text: "Mis clases";
+                font-size: 27px;
+                vertical-alignment: center;
+            }
+            Push {
+                y: 2px;
+                text: "Subir clase";
+                strong: !root.any;
+                enabled: Classes.busy == "";
+                clicked => {
+                    Classes.upload();
+                }
+            }
+        }
+
+        body := VerticalLayout {
+            x: root.x0;
+            y: 76px;
+            width: root.all;
+            height: self.preferred-height;
+            alignment: start;
+            spacing: 18px;
+
+            // There is no wrapping layout for buttons of different widths, so the row scrolls.
+            if root.any: Flickable {
+                height: 42px;
+                content-width: tabs.preferred-width;
+                content-height: 42px;
+                interactive: tabs.preferred-width > self.width;
+                tabs := HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for t[i] in Classes.tabs: Push {
+                        text: t.name;
+                        extra: t.score;
+                        strong: t.active;
+                        clicked => {
+                            Classes.pick(i);
+                        }
+                    }
+                }
+            }
+            if Classes.busy != "" || Classes.error != "" || Classes.note != "": Rectangle {
+                border-radius: 8px;
+                background: Classes.busy != "" || Classes.error == "" ? Slate.panel : Slate.panel.mix(Slate.bad, 0.8);
+                VerticalLayout {
+                    padding: 14px;
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    Words {
+                        text: Classes.busy != "" ? Classes.busy : Classes.error != "" ? Classes.error : Classes.note;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            if !root.any: Rectangle {
+                border-radius: 12px;
+                background: Slate.panel;
+                VerticalLayout {
+                    padding: 40px;
+                    spacing: 14px;
+                    alignment: start;
+                    Heading {
+                        text: "Sube tu primera clase";
+                        font-size: 30px;
+                    }
+                    Words {
+                        text: "Elige el vídeo y, si los tienes, sus subtítulos (.vtt o .srt). Puedes marcar varios archivos a la vez. Si ya tienes el JSON de la clase, márcalo también y se abrirá con sus capítulos y preguntas.";
+                        wrap: word-wrap;
+                        color: Slate.soft;
+                    }
+                    Row {
+                        Push {
+                            text: "Elegir archivos";
+                            strong: true;
+                            enabled: Classes.busy == "";
+                            clicked => {
+                                Classes.upload();
+                            }
+                        }
+                    }
+                }
+            }
+            if !root.any: Rectangle { }
+
+            Rectangle {
+                visible: root.any;
+                height: root.any ? max(panel.y + panel.height, list.y + list.height) : 0px;
+
+                if !Classes.full: VideoBox {
+                    x: 0;
+                    y: 0;
+                    width: root.video-w;
+                    height: root.video-h;
+                    border-top-left-radius: 12px;
+                    border-top-right-radius: 12px;
+                    touched => {
+                        root.closed();
+                    }
+                }
+                controls := Rectangle {
+                    x: 0;
+                    y: root.video-h;
+                    width: root.video-w;
+                    height: Classes.ready ? inside.preferred-height : 0px;
+                    visible: Classes.ready;
+                    background: Slate.panel;
+                    border-bottom-left-radius: 12px;
+                    border-bottom-right-radius: 12px;
+                    inside := VerticalLayout {
+                        padding: 16px;
+                        padding-top: 20px;
+                        spacing: 14px;
+                        Timeline { }
+                        HorizontalLayout {
+                            alignment: start;
+                            Words {
+                                max-width: root.video-w - 200px;
+                                text: Classes.now-title;
+                                font-weight: 700;
+                                overflow: elide;
+                            }
+                            Words {
+                                text: Classes.now-range;
+                                color: Slate.soft;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            alignment: start;
+                            Words {
+                                text: "Velocidad ";
+                                font-size: 16px;
+                                vertical-alignment: center;
+                            }
+                            for s[i] in Classes.speeds: Rectangle {
+                                width: label.preferred-width + 18px;
+                                height: 32px;
+                                border-radius: 7px;
+                                background: i == Classes.speed ? Slate.fill : pick.has-hover ? Slate.high : transparent;
+                                accessible-role: button;
+                                accessible-label: "Velocidad " + s;
+                                accessible-action-default => {
+                                    Classes.set-speed(i);
+                                }
+                                label := Words {
+                                    text: s;
+                                    font-size: 15px;
+                                    font-weight: 500;
+                                    color: i == Classes.speed ? Slate.ink : Slate.soft;
+                                }
+                                pick := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        Classes.set-speed(i);
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 22px;
+                            alignment: start;
+                            Tick {
+                                text: "Saltar relleno";
+                                on: Classes.skip;
+                                toggled(v) => {
+                                    Classes.set-skip(v);
+                                }
+                            }
+                            Tick {
+                                text: "Parar para preguntarme";
+                                on: Classes.ask;
+                                toggled(v) => {
+                                    Classes.set-ask(v);
+                                }
+                            }
+                            if root.video-w > 640px: Words {
+                                text: Classes.total;
+                                font-size: 16px;
+                                color: Slate.soft;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                panel := VerticalLayout {
+                    x: root.wide ? root.left-w + 32px : 0px;
+                    y: root.wide && !root.cinema ? 0px : controls.y + controls.height + 20px;
+                    width: root.right-w;
+                    height: self.preferred-height;
+                    alignment: start;
+                    spacing: 14px;
+
+                    if !Classes.ready || Classes.remaking: Setup { }
+                    if Classes.ready && !Classes.remaking: Pic {
+                        rich: Classes.title;
+                    }
+                    if Classes.ready && !Classes.remaking && Classes.filler: Words {
+                        text: "Aquí no entra materia nueva.";
+                        color: Slate.soft;
+                    }
+                    if Classes.ready && !Classes.remaking && !Classes.filler: Pic {
+                        rich: Classes.notes;
+                    }
+                    if Classes.ready && !Classes.remaking && Classes.warning.h > 0: Rectangle {
+                        height: Classes.warning.h * 1px + 24px;
+                        border-radius: 8px;
+                        background: Slate.panel.mix(Slate.fill, 0.8);
+                        Pic {
+                            x: 16px;
+                            y: 12px;
+                            width: parent.width - 32px;
+                            rich: Classes.warning;
+                        }
+                    }
+                    question := Rectangle {
+                        property <bool> on: Classes.ready && !Classes.remaking && Classes.question.shown;
+                        visible: self.on;
+                        height: self.on ? quiz.preferred-height + 24px : 0px;
+                        Rectangle {
+                            x: -14px;
+                            width: parent.width + 28px;
+                            border-radius: 12px;
+                            border-width: Classes.called ? 3px : 0px;
+                            border-color: Slate.fill;
+                        }
+                        quiz := VerticalLayout {
+                            x: 0;
+                            y: 12px;
+                            width: parent.width;
+                            height: self.preferred-height;
+                            spacing: 14px;
+                            Question {
+                                q: Classes.question;
+                                choose(i) => {
+                                    Classes.choose(i);
+                                }
+                            }
+                            if Classes.question.done: Row {
+                                Push {
+                                    text: "Seguir";
+                                    strong: true;
+                                    clicked => {
+                                        Classes.onwards();
+                                    }
+                                }
+                                if !Classes.question.right: Push {
+                                    text: "Preguntar a Claude";
+                                    clicked => {
+                                        Classes.doubt();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                list := HorizontalLayout {
+                    x: 0;
+                    y: root.wide ? controls.y + controls.height + 20px : panel.y + panel.height + 20px;
+                    width: root.left-w;
+                    height: Classes.ready ? self.preferred-height : 0px;
+                    visible: Classes.ready;
+                    spacing: 16px;
+                    VerticalLayout {
+                        width: root.list-w;
+                        alignment: start;
+                        for c in Classes.chapters-a: Chapter {
+                            chapter: c;
+                        }
+                        for c in root.rest: Chapter {
+                            chapter: c;
+                        }
+                    }
+                    if root.two: VerticalLayout {
+                        width: root.list-w;
+                        alignment: start;
+                        for c in Classes.chapters-b: Chapter {
+                            chapter: c;
+                        }
+                    }
+                }
+            }
+
+            if root.any && Classes.has-cues: VerticalLayout {
+                padding-top: 30px;
+                spacing: 12px;
+                alignment: start;
+                Heading {
+                    text: "Buscar en lo que dice el profesor";
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: min(root.all, 576px);
+                        height: 44px;
+                        border-radius: 8px;
+                        background: Slate.panel;
+                        border-width: query.has-focus ? 2px : 0px;
+                        border-color: Slate.orange;
+                        Words {
+                            x: 14px;
+                            visible: query.text == "";
+                            text: "holgura, contraposición, examen…";
+                            color: Slate.soft;
+                        }
+                        TouchArea {
+                            mouse-cursor: text;
+                            clicked => {
+                                query.focus();
+                            }
+                        }
+                        query := TextInput {
+                            x: 14px;
+                            width: parent.width - 28px;
+                            height: 100%;
+                            single-line: true;
+                            vertical-alignment: center;
+                            font-family: Slate.sans;
+                            font-size: 17px;
+                            color: Slate.chalk;
+                            accessible-label: "Buscar en lo que dice el profesor";
+                            edited => {
+                                Classes.search(self.text);
+                            }
+                            key-pressed(e) => {
+                                if e.text == Key.Escape {
+                                    root.closed();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+                    }
+                }
+                if Classes.found-note != "": Words {
+                    text: Classes.found-note;
+                    color: Slate.soft;
+                    wrap: word-wrap;
+                }
+                for f in Classes.found: Rectangle {
+                    border-radius: 8px;
+                    background: hit.has-hover ? Slate.panel : transparent;
+                    HorizontalLayout {
+                        padding: 8px;
+                        padding-left: 12px;
+                        spacing: 12px;
+                        Words {
+                            text: f.place;
+                            font-size: 14px;
+                            color: Slate.orange;
+                        }
+                        Words {
+                            horizontal-stretch: 1;
+                            text: f.text;
+                            wrap: word-wrap;
+                        }
+                    }
+                    hit := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Classes.visit(f.class, f.at);
+                        }
+                    }
+                }
+            }
+
+            if root.any && Classes.ready: Rectangle {
+                border-radius: 12px;
+                background: Slate.panel;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+                    alignment: start;
+                    Heading {
+                        text: "Repaso de todas las clases";
+                    }
+                    Words {
+                        text: "Las preguntas, mezcladas. Mejor mañana que hoy: si las recuerdas al día siguiente, te las sabes.";
+                        color: Slate.soft;
+                        wrap: word-wrap;
+                    }
+                    Row {
+                        Push {
+                            text: "Todas";
+                            clicked => {
+                                Classes.start-review(false);
+                            }
+                        }
+                        Push {
+                            text: "Solo las que he fallado";
+                            clicked => {
+                                Classes.start-review(true);
+                            }
+                        }
+                    }
+                    if Classes.review-note != "": Words {
+                        text: Classes.review-note;
+                        color: Classes.review.shown ? Slate.soft : Slate.chalk;
+                    }
+                    if Classes.review.shown: HorizontalLayout {
+                        alignment: start;
+                        VerticalLayout {
+                            width: root.right-w;
+                            spacing: 14px;
+                            Question {
+                                q: Classes.review;
+                                choose(i) => {
+                                    Classes.review-choose(i);
+                                }
+                            }
+                            if Classes.review.done: Row {
+                                Push {
+                                    text: "Siguiente";
+                                    strong: true;
+                                    clicked => {
+                                        Classes.review-next();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.any: Row {
+                if Classes.ready && !Classes.remaking: Push {
+                    text: "Cambiar los capítulos";
+                    clicked => {
+                        Classes.remake(true);
+                    }
+                }
+                Push {
+                    text: root.sure ? "Sí, quitarla con su progreso" : "Quitar esta clase";
+                    strong: root.sure;
+                    clicked => {
+                        if root.sure {
+                            root.sure = false;
+                            Classes.remove();
+                        } else {
+                            root.sure = true;
+                        }
+                    }
+                }
+                if root.sure: Push {
+                    text: "No";
+                    clicked => {
+                        root.sure = false;
+                    }
+                }
+            }
+        }
+    }
+
+    if Classes.full: VideoBox {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+}

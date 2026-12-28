@@ -1,10 +1,10 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
+use slint::platform::{Clipboard, Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{LogicalPosition, PhysicalSize, Rgb8Pixel};
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -14,6 +14,7 @@ struct Shots {
     clock: Cell<Duration>,
     script: String,
     out: PathBuf,
+    clipboard: RefCell<String>,
 }
 
 impl Platform for Shots {
@@ -23,6 +24,14 @@ impl Platform for Shots {
 
     fn duration_since_start(&self) -> Duration {
         self.clock.get()
+    }
+
+    fn set_clipboard_text(&self, text: &str, _: Clipboard) {
+        *self.clipboard.borrow_mut() = text.into();
+    }
+
+    fn clipboard_text(&self, _: Clipboard) -> Option<String> {
+        Some(self.clipboard.borrow().clone())
     }
 
     fn run_event_loop(&self) -> Result<(), slint::PlatformError> {
@@ -37,6 +46,16 @@ impl Platform for Shots {
                     self.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale });
                 }
                 "wait" => self.wait(n[0] as u64),
+                // The video runs on the real clock.
+                "real" => {
+                    let end = std::time::Instant::now() + Duration::from_millis(n[0] as u64);
+                    while std::time::Instant::now() < end {
+                        std::thread::sleep(FRAME);
+                        self.wait(16);
+                    }
+                }
+                "copy" => *self.clipboard.borrow_mut() = std::fs::read_to_string(rest).expect("no se pudo leer el archivo"),
+                "paste" => std::fs::write(rest, self.clipboard.borrow().as_str()).expect("no se pudo escribir el archivo"),
                 "click" => self.click(n[0], n[1]),
                 "drag" => self.drag(n[0], n[1], n[2], n[3]),
                 "type" => {
@@ -51,6 +70,7 @@ impl Platform for Shots {
                         "down" => Key::DownArrow,
                         "up" => Key::UpArrow,
                         "pagedown" => Key::PageDown,
+                        "space" => Key::Space,
                         _ => Key::Escape,
                     };
                     self.key(k.into());
@@ -134,11 +154,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     window.set_size(PhysicalSize::new(420, 933));
-    slint::platform::set_platform(Box::new(Shots { window, clock: Cell::new(Duration::ZERO), script, out }))
+    slint::platform::set_platform(Box::new(Shots { window, clock: Cell::new(Duration::ZERO), script, out, clipboard: RefCell::default() }))
         .map_err(|e| format!("{e:?}"))?;
 
-    let store = oxide_study::Store::open_in_memory()?;
-    if std::env::var_os("SHOTS_EMPTY").is_none() {
+    let data = std::env::var_os("SHOTS_DATA").map(PathBuf::from);
+    let store = match &data {
+        Some(dir) => oxide_study::open_store(dir)?,
+        None => oxide_study::Store::open_in_memory()?,
+    };
+    if data.is_none() && std::env::var_os("SHOTS_EMPTY").is_none() {
         let today = oxide_study::today();
         let mut rng = oxide_study::rng::Rng::new(3);
         let subject = std::env::var("SHOTS_SUBJECT").unwrap_or_else(|_| "amd".into());
@@ -153,6 +177,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for key in ["t1.props", "t1.equiv", "f0.vectors", "f1.coulomb"] {
             store.mark_read(key, today)?;
         }
+    }
+    if let Ok(user) = std::env::var("SHOTS_CLOUD") {
+        store.set_setting("cloud_token", "-")?;
+        store.set_setting(oxide_study::cloud::USER, &user)?;
     }
     oxide_study::run(store, None)?;
     Ok(())

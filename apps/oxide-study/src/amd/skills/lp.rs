@@ -216,6 +216,33 @@ pub fn gen_simplex(rng: &mut Rng) -> Exercise {
         ))
 }
 
+/// Writing the dual of a maximization problem in canonical form.
+pub fn gen_dual(rng: &mut Rng) -> Exercise {
+    let (c, a, b) = loop {
+        let mut v = |lo, hi| [rng.range(lo, hi), rng.range(lo, hi)];
+        let (c, a, b) = (v(2, 9), [v(1, 6), v(1, 6)], v(10, 40));
+        if a[0][1] != a[1][0] && c[0] != c[1] && b[0] != b[1] {
+            break (c, a, b);
+        }
+    };
+    let term = |k: i64, x: &str| if k == 1 { x.to_string() } else { format!("{k} {x}") };
+    let line = |k: [i64; 2], x: &str| format!("{} + {}", term(k[0], &format!("{x}_1")), term(k[1], &format!("{x}_2")));
+    let t = [[a[0][0], a[1][0]], [a[0][1], a[1][1]]];
+    let dual = |goal: &str, obj: [i64; 2], m: [[i64; 2]; 2], sign: &str, rhs: [i64; 2]| {
+        format!("${goal} {}$ con ${} {sign} {}$ y ${} {sign} {}$", line(obj, "y"), line(m[0], "y"), rhs[0], line(m[1], "y"), rhs[1])
+    };
+    let right = dual("min", b, t, ">=", c);
+    let mut opts = vec![right.clone(), dual("min", b, a, ">=", c), dual("max", b, t, "<=", c), dual("min", c, t, ">=", b)];
+    rng.shuffle(&mut opts);
+    let at = opts.iter().position(|o| *o == right).unwrap_or(0);
+    Exercise::choice_owned("¿Cuál es el problema dual? (Todas las variables son $>= 0$.)", opts, at)
+        .math(format!("max {} quad \"con\" quad cases({} <= {}, {} <= {})", line(c, "x"), line(a[0], "x"), b[0], line(a[1], "x"), b[1]))
+        .solution(format!(
+            "Se le da la vuelta a todo:\n- $max$ pasa a $min$ y $<=$ pasa a $>=$.\n- Los términos independientes (${}, {}$) pasan a la función objetivo.\n- Los coeficientes del objetivo (${}, {}$) pasan a la derecha.\n- La matriz se *traspone*: cada *columna* es ahora una fila.\n\n{right}.",
+            b[0], b[1], c[0], c[1]
+        ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

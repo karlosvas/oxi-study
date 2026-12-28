@@ -21,6 +21,10 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../ui/fonts/DejaVuSansMono.ttf"),
     include_bytes!("../ui/fonts/InstrumentSerif-Regular.ttf"),
     include_bytes!("../ui/fonts/InstrumentSerif-Italic.ttf"),
+    include_bytes!("../ui/fonts/IBMPlexSans-Regular.ttf"),
+    include_bytes!("../ui/fonts/IBMPlexSans-Medium.ttf"),
+    include_bytes!("../ui/fonts/IBMPlexSans-Bold.ttf"),
+    include_bytes!("../ui/fonts/BricolageGrotesque-SemiBold.ttf"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -28,6 +32,8 @@ pub enum Face {
     Sans,
     Serif,
     Mono,
+    Plex,
+    Bricolage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -127,6 +133,8 @@ pub fn preamble(look: &Look) -> String {
         Face::Sans => r#"("Noto Sans", "DejaVu Sans", "New Computer Modern Math")"#,
         Face::Serif => r#"("Instrument Serif", "Noto Sans", "DejaVu Sans", "New Computer Modern Math")"#,
         Face::Mono => r#"("DejaVu Sans Mono", "DejaVu Sans", "New Computer Modern Math")"#,
+        Face::Plex => r#"("IBM Plex Sans", "Noto Sans", "DejaVu Sans", "New Computer Modern Math")"#,
+        Face::Bricolage => r#"("Bricolage Grotesque", "IBM Plex Sans", "Noto Sans", "DejaVu Sans", "New Computer Modern Math")"#,
     };
     let width = if look.width > 0.0 { format!("{:.2}pt", look.width * 0.75) } else { "auto".into() };
     format!(

@@ -46,6 +46,7 @@ pub fn subject() -> &'static Subject {
         lessons: lessons::all(),
         cards: cards::CARDS,
         questions: cards::QUESTIONS,
+        manual: &[],
         methods: cards::METHOD,
         weeks: weeks(),
         deadlines: DEADLINES,
@@ -62,7 +63,7 @@ mod tests {
     #[test]
     fn structure() {
         checks::structure(subject());
-        assert!((1..=8).all(|t| subject().skills_of(t).count() >= 2));
+        assert!((1..=9).all(|t| subject().skills_of(t).count() >= 2));
     }
 
     #[test]

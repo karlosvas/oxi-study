@@ -93,6 +93,7 @@ export global Study {
     in property <float> page-progress;
     in property <string> page-best;
     in property <int> page-cards;
+    in property <int> page-manual;
     in property <[LessonRow]> page-lessons;
     in property <[SkillRow]> page-skills;
 
@@ -152,6 +153,13 @@ export global Study {
     in property <bool> sync-busy;
     in property <bool> sync-ok;
     in property <string> sync-status;
+    in property <string> cloud-user;
+    in property <bool> cloud-busy;
+    in property <bool> cloud-ok: true;
+    in property <string> cloud-status;
+    in-out property <bool> account-open;
+    in property <bool> login-busy;
+    in property <string> login-error;
 
     in property <[string]> subjects;
     in property <int> subject-index;
@@ -171,6 +179,7 @@ export global Study {
     callback start-practice(int);
     callback start-skill(string);
     callback start-test(int);
+    callback start-manual(int);
     callback start-cards(int);
     callback open-method();
     callback key(string);
@@ -191,4 +200,9 @@ export global Study {
     callback ask-ai();
     callback sync-phone();
     callback sync-done(bool, string);
+    callback login(string, string);
+    callback login-done(bool, string, string);
+    callback logout();
+    callback cloud-sync();
+    callback cloud-done(bool, bool, string, int);
 }

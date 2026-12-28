@@ -69,9 +69,79 @@ const MIGRATIONS: &[&str] = &[
     CREATE UNIQUE INDEX attempt_uid ON attempt(uid);
     CREATE UNIQUE INDEX review_uid ON review(uid);
     CREATE UNIQUE INDEX exam_uid ON exam(uid);",
+    "ALTER TABLE attempt ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE review ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE exam ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE lesson_read ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX attempt_cloud ON attempt(cloud) WHERE cloud = 0;
+    CREATE INDEX review_cloud ON review(cloud) WHERE cloud = 0;
+    CREATE INDEX exam_cloud ON exam(cloud) WHERE cloud = 0;",
+    "CREATE TABLE class (
+        id       TEXT PRIMARY KEY,
+        name     TEXT NOT NULL,
+        video    TEXT NOT NULL,
+        outline  TEXT NOT NULL DEFAULT '',
+        cues     TEXT NOT NULL DEFAULT '',
+        position REAL NOT NULL DEFAULT 0
+    );
+    CREATE TABLE class_answer (
+        class   TEXT NOT NULL REFERENCES class(id) ON DELETE CASCADE,
+        chapter TEXT NOT NULL,
+        correct INTEGER NOT NULL,
+        PRIMARY KEY (class, chapter)
+    );",
+    "ALTER TABLE class ADD COLUMN subject TEXT NOT NULL DEFAULT 'amd';",
 ];
 
 const NEW_UID: &str = "(SELECT value FROM settings WHERE key = 'device') || '-' || lower(hex(randomblob(8)))";
+
+const CLOUD: [(&str, &str, &str, &str); 4] = [
+    (
+        "attempt",
+        "uid",
+        "json_object('day', day, 'skill', skill, 'seed', seed, 'correct', correct, 'mode', mode, 'hinted', hinted, 'at', at)",
+        "INSERT OR IGNORE INTO attempt (day, skill, seed, correct, mode, hinted, at, uid, cloud)
+         SELECT json_extract(?1, '$.day'), json_extract(?1, '$.skill'), json_extract(?1, '$.seed'), json_extract(?1, '$.correct'),
+                json_extract(?1, '$.mode'), json_extract(?1, '$.hinted'), json_extract(?1, '$.at'), ?2, 1
+         WHERE json_extract(?1, '$.skill') IS NOT NULL",
+    ),
+    (
+        "review",
+        "uid",
+        "json_object('day', day, 'key', key, 'grade', grade, 'fresh', fresh, 'at', at)",
+        "INSERT OR IGNORE INTO review (day, key, grade, fresh, at, uid, cloud)
+         SELECT json_extract(?1, '$.day'), json_extract(?1, '$.key'), json_extract(?1, '$.grade'), json_extract(?1, '$.fresh'),
+                json_extract(?1, '$.at'), ?2, 1
+         WHERE json_extract(?1, '$.key') IS NOT NULL",
+    ),
+    (
+        "exam",
+        "uid",
+        "json_object('day', day, 'topic', topic, 'correct', correct, 'total', total, 'subject', subject, 'at', at)",
+        "INSERT OR IGNORE INTO exam (day, topic, correct, total, subject, at, uid, cloud)
+         SELECT json_extract(?1, '$.day'), json_extract(?1, '$.topic'), json_extract(?1, '$.correct'), json_extract(?1, '$.total'),
+                json_extract(?1, '$.subject'), json_extract(?1, '$.at'), ?2, 1
+         WHERE json_extract(?1, '$.subject') IS NOT NULL",
+    ),
+    (
+        "lesson_read",
+        "key",
+        "json_object('key', key, 'day', day)",
+        "INSERT INTO lesson_read (key, day, cloud) SELECT ?2, json_extract(?1, '$.day'), 1 WHERE json_extract(?1, '$.day') IS NOT NULL
+         ON CONFLICT(key) DO UPDATE SET day = excluded.day WHERE excluded.day < day",
+    ),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CloudRow {
+    pub kind: String,
+    pub uid: String,
+    pub data: String,
+}
+
+fn cloud_kind(table: &str) -> &str {
+    if table == "lesson_read" { "lesson" } else { table }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Merged {
@@ -110,6 +180,9 @@ fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
+/// The first version with everything that `SYNCED` needs. Classes stay on each device, so their tables don't count.
+const SYNC_VERSION: i64 = 6;
+
 const SYNCED: [(&str, &str); 3] = [
     ("attempt", "day, skill, seed, correct, mode, hinted, at, uid"),
     ("review", "day, key, grade, fresh, at, uid"),
@@ -119,6 +192,7 @@ const SYNCED: [(&str, &str); 3] = [
 impl Store {
     pub fn open(path: &Path) -> Result<Store> {
         let conn = Connection::open(path)?;
+        conn.busy_timeout(std::time::Duration::from_secs(10))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         Store::init(conn)
@@ -134,6 +208,74 @@ impl Store {
         store.migrate()?;
         store.fill_uids()?;
         Ok(store)
+    }
+
+    pub fn path(&self) -> Option<std::path::PathBuf> {
+        self.conn.path().filter(|p| !p.is_empty()).map(std::path::PathBuf::from)
+    }
+
+    pub fn clear_setting(&self, key: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+        Ok(())
+    }
+
+    pub fn cloud_pending(&self, limit: usize) -> Result<Vec<CloudRow>> {
+        let mut out = Vec::new();
+        for (table, id, json, _) in CLOUD {
+            if out.len() >= limit {
+                break;
+            }
+            let mut stmt = self.conn.prepare(&format!("SELECT {id}, {json} FROM {table} WHERE cloud = 0 AND {id} IS NOT NULL LIMIT ?1"))?;
+            let rows = stmt.query_map([(limit - out.len()) as i64], |r| {
+                Ok(CloudRow { kind: cloud_kind(table).to_string(), uid: r.get(0)?, data: r.get(1)? })
+            })?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn cloud_mark(&self, rows: &[CloudRow]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for (table, id, _, _) in CLOUD {
+            let mut stmt = tx.prepare(&format!("UPDATE {table} SET cloud = 1 WHERE {id} = ?1"))?;
+            for r in rows.iter().filter(|r| r.kind == cloud_kind(table)) {
+                stmt.execute([&r.uid])?;
+            }
+        }
+        tx.commit()
+    }
+
+    pub fn cloud_apply(&self, rows: &[CloudRow]) -> Result<usize> {
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let (mut applied, mut reviews) = (0, 0);
+        for (table, _, _, insert) in CLOUD {
+            let mut stmt = tx.prepare(insert)?;
+            for r in rows.iter().filter(|r| r.kind == cloud_kind(table)) {
+                let n = stmt.execute(params![r.data, r.uid])?;
+                applied += n;
+                if table == "review" {
+                    reviews += n;
+                }
+            }
+        }
+        if reviews > 0 {
+            rebuild_cards(&tx)?;
+        }
+        tx.commit()?;
+        Ok(applied)
+    }
+
+    pub fn cloud_reset(&self) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for (table, _, _, _) in CLOUD {
+            tx.execute(&format!("UPDATE {table} SET cloud = 0"), [])?;
+        }
+        tx.commit()
     }
 
     fn migrate(&self) -> Result<()> {
@@ -288,7 +430,7 @@ impl Store {
 
     fn merge_attached(&self) -> Result<Merged> {
         let version: i64 = self.conn.query_row("PRAGMA other.user_version", [], |r| r.get(0))?;
-        if version < MIGRATIONS.len() as i64 {
+        if version < SYNC_VERSION {
             return Err(rusqlite::Error::InvalidQuery);
         }
         self.fill_uids()?;
@@ -312,28 +454,7 @@ impl Store {
             [],
             |r| r.get::<_, i64>(0),
         )? as usize;
-        let mut states: HashMap<String, CardState> = HashMap::new();
-        {
-            let mut stmt = tx.prepare("SELECT key, grade, day FROM main.review ORDER BY day, at, id")?;
-            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u8>(1)?, r.get::<_, String>(2)?)))?;
-            for row in rows {
-                let (key, grade, day) = row?;
-                let grade = match grade {
-                    0 => crate::study::Grade::Again,
-                    1 => crate::study::Grade::Good,
-                    _ => crate::study::Grade::Easy,
-                };
-                let next = crate::study::review(states.get(&key), grade, parse_day(&day));
-                states.insert(key, next);
-            }
-        }
-        tx.execute("DELETE FROM main.card_state", [])?;
-        for (key, s) in &states {
-            tx.execute(
-                "INSERT INTO main.card_state (key, reps, interval, ease, due, lapses) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![key, s.reps, s.interval, s.ease, day_str(s.due), s.lapses],
-            )?;
-        }
+        rebuild_cards(&tx)?;
         tx.commit()?;
         Ok(m)
     }
@@ -353,6 +474,32 @@ impl Store {
     }
 }
 
+fn rebuild_cards(tx: &rusqlite::Transaction) -> Result<()> {
+    let mut states: HashMap<String, CardState> = HashMap::new();
+    {
+        let mut stmt = tx.prepare("SELECT key, grade, day FROM main.review ORDER BY day, at, id")?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u8>(1)?, r.get::<_, String>(2)?)))?;
+        for row in rows {
+            let (key, grade, day) = row?;
+            let grade = match grade {
+                0 => crate::study::Grade::Again,
+                1 => crate::study::Grade::Good,
+                _ => crate::study::Grade::Easy,
+            };
+            let next = crate::study::review(states.get(&key), grade, parse_day(&day));
+            states.insert(key, next);
+        }
+    }
+    tx.execute("DELETE FROM main.card_state", [])?;
+    for (key, s) in &states {
+        tx.execute(
+            "INSERT INTO main.card_state (key, reps, interval, ease, due, lapses) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![key, s.reps, s.interval, s.ease, day_str(s.due), s.lapses],
+        )?;
+    }
+    Ok(())
+}
+
 pub fn streak(days: &[NaiveDate], today: NaiveDate) -> u32 {
     let mut expected = today;
     let mut n = 0;
@@ -368,6 +515,64 @@ pub fn streak(days: &[NaiveDate], today: NaiveDate) -> u32 {
         }
     }
     n
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClassRow {
+    pub id: String,
+    pub name: String,
+    pub video: String,
+    pub outline: String,
+    pub cues: String,
+    pub position: f64,
+    pub subject: String,
+}
+
+impl Store {
+    pub fn classes(&self) -> Result<Vec<ClassRow>> {
+        let mut stmt = self.conn.prepare("SELECT id, name, video, outline, cues, position, subject FROM class ORDER BY rowid")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(ClassRow { id: r.get(0)?, name: r.get(1)?, video: r.get(2)?, outline: r.get(3)?, cues: r.get(4)?, position: r.get(5)?, subject: r.get(6)? })
+        })?;
+        rows.collect()
+    }
+
+    /// Keeps the position and the answers if the class was already there.
+    pub fn save_class(&self, c: &ClassRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO class (id, name, video, outline, cues, position, subject) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, video = excluded.video, outline = excluded.outline, cues = excluded.cues,
+                subject = excluded.subject",
+            params![c.id, c.name, c.video, c.outline, c.cues, c.position, c.subject],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_class_position(&self, id: &str, position: f64) -> Result<()> {
+        self.conn.execute("UPDATE class SET position = ?2 WHERE id = ?1", params![id, position])?;
+        Ok(())
+    }
+
+    pub fn delete_class(&self, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM class WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn answer_class(&self, id: &str, chapter: &str, correct: bool) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO class_answer (class, chapter, correct) VALUES (?1, ?2, ?3)
+             ON CONFLICT(class, chapter) DO UPDATE SET correct = excluded.correct",
+            params![id, chapter, correct],
+        )?;
+        Ok(())
+    }
+
+    /// By class and chapter title.
+    pub fn class_answers(&self) -> Result<HashMap<(String, String), bool>> {
+        let mut stmt = self.conn.prepare("SELECT class, chapter, correct FROM class_answer")?;
+        let rows = stmt.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?;
+        rows.collect()
+    }
 }
 
 #[cfg(test)]
@@ -409,6 +614,55 @@ mod tests {
     }
 
     #[test]
+    fn cloud_rows_travel_between_devices() {
+        let a = Store::open_in_memory().unwrap();
+        let b = Store::open_in_memory().unwrap();
+        a.add_attempt(day(28), "num.gcd", u64::MAX - 7, true, true, Mode::Test).unwrap();
+        let s1 = review(None, Grade::Good, day(28));
+        a.save_review(day(28), "c1", 1, true, &s1).unwrap();
+        a.add_exam(&Exam { subject: "amd".into(), day: day(28), topic: 2, correct: 8, total: 10 }).unwrap();
+        a.mark_read("t1.props", day(27)).unwrap();
+        b.mark_read("t1.props", day(29)).unwrap();
+
+        let rows = a.cloud_pending(100).unwrap();
+        assert_eq!(rows.len(), 4);
+        assert_eq!(b.cloud_apply(&rows).unwrap(), 4);
+        assert_eq!(b.cloud_apply(&rows).unwrap(), 0);
+        a.cloud_mark(&rows).unwrap();
+        assert!(a.cloud_pending(100).unwrap().is_empty());
+
+        let seed: i64 = b.conn.query_row("SELECT seed FROM attempt", [], |r| r.get(0)).unwrap();
+        assert_eq!(seed as u64, u64::MAX - 7);
+        assert_eq!(b.history().unwrap()["num.gcd"], vec![0.5]);
+        assert_eq!(b.card_states().unwrap()["c1"], s1);
+        assert_eq!(b.exams("amd").unwrap()[0].correct, 8);
+        let read_day: String = b.conn.query_row("SELECT day FROM lesson_read WHERE key = 't1.props'", [], |r| r.get(0)).unwrap();
+        assert_eq!(read_day, "2026-10-27");
+        let pending: Vec<String> = b.cloud_pending(100).unwrap().into_iter().map(|r| r.kind).collect();
+        assert_eq!(pending, vec!["lesson"]);
+        assert_eq!(a.cloud_pending(2).unwrap().len(), 0);
+        a.cloud_reset().unwrap();
+        assert_eq!(a.cloud_pending(2).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn classes_keep_progress_when_imported_again() {
+        let s = Store::open_in_memory().unwrap();
+        let mut c = ClassRow { id: "clase8".into(), name: "Clase 8".into(), video: "a.mp4".into(), ..Default::default() };
+        s.save_class(&c).unwrap();
+        s.set_class_position("clase8", 12.5).unwrap();
+        s.answer_class("clase8", "Primos", false).unwrap();
+        s.answer_class("clase8", "Primos", true).unwrap();
+        c.name = "Otra".into();
+        s.save_class(&c).unwrap();
+        let rows = s.classes().unwrap();
+        assert_eq!((rows.len(), rows[0].name.as_str(), rows[0].position), (1, "Otra", 12.5));
+        assert!(s.class_answers().unwrap()[&("clase8".to_string(), "Primos".to_string())]);
+        s.delete_class("clase8").unwrap();
+        assert!(s.classes().unwrap().is_empty() && s.class_answers().unwrap().is_empty());
+    }
+
+    #[test]
     fn settings_roundtrip() {
         let s = Store::open_in_memory().unwrap();
         assert_eq!(s.setting("theme").unwrap(), None);
@@ -440,6 +694,20 @@ mod tests {
         assert_eq!(s.new_cards_on(day(28)).unwrap(), 1);
         assert_eq!(s.new_cards_on(day(29)).unwrap(), 0);
         assert_eq!(s.reviews_on(day(29)).unwrap(), 1);
+    }
+
+    #[test]
+    fn merges_with_a_device_without_classes() {
+        let path = std::env::temp_dir().join(format!("oxide-study-older-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let older = Store::open(&path).unwrap();
+        older.add_attempt(day(27), "num.gcd", 1, true, false, Mode::Practice).unwrap();
+        older.conn.execute_batch("DROP TABLE class_answer; DROP TABLE class;").unwrap();
+        older.conn.pragma_update(None, "user_version", SYNC_VERSION).unwrap();
+        drop(older);
+        let s = Store::open_in_memory().unwrap();
+        assert_eq!(s.merge(&path).unwrap(), Merged { received: 1, sent: 0 });
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

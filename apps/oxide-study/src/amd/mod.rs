@@ -1,6 +1,7 @@
 pub mod cards;
 pub mod skills;
 pub mod lessons;
+pub mod manual;
 
 use std::sync::OnceLock;
 
@@ -41,12 +42,17 @@ pub const SKILLS: &[Skill] = &[
     Skill { key: "lp.max", topic: 5, name: "Maximizar (método gráfico)", generate: lp::gen_max },
     Skill { key: "lp.min", topic: 5, name: "Minimizar (método gráfico)", generate: lp::gen_min },
     Skill { key: "lp.simplex", topic: 5, name: "Pivote del Simplex", generate: lp::gen_simplex },
+    Skill { key: "lp.dual", topic: 5, name: "Escribir el dual", generate: lp::gen_dual },
     Skill { key: "num.gcd", topic: 6, name: "Algoritmo de Euclides", generate: numbers::gen_gcd },
     Skill { key: "num.inverse", topic: 6, name: "Inverso modular", generate: numbers::gen_inverse },
     Skill { key: "num.congruence", topic: 6, name: "Congruencias lineales", generate: numbers::gen_congruence },
     Skill { key: "num.crt", topic: 6, name: "Teorema chino del resto", generate: numbers::gen_crt },
     Skill { key: "num.powmod", topic: 6, name: "Pequeño teorema de Fermat", generate: numbers::gen_powmod },
     Skill { key: "num.primitive", topic: 6, name: "Raíces primitivas", generate: numbers::gen_primitive },
+    Skill { key: "num.lcm", topic: 6, name: "Mínimo común múltiplo", generate: numbers::gen_lcm },
+    Skill { key: "num.phi", topic: 6, name: "Función de Euler", generate: numbers::gen_phi },
+    Skill { key: "num.euler", topic: 6, name: "Potencias con el teorema de Euler", generate: numbers::gen_euler },
+    Skill { key: "num.solutions", topic: 6, name: "Cuántas soluciones hay", generate: numbers::gen_solutions },
     Skill { key: "set.card", topic: 7, name: "Operaciones con conjuntos", generate: sets::gen_card },
     Skill { key: "set.function", topic: 7, name: "Inyectiva, sobreyectiva, biyectiva", generate: sets::gen_function },
     Skill { key: "set.compose", topic: 7, name: "Composición e inversa", generate: sets::gen_compose },
@@ -87,6 +93,7 @@ pub fn subject() -> &'static Subject {
         lessons: lessons::all(),
         cards: cards::CARDS,
         questions: cards::QUESTIONS,
+        manual: manual::TESTS,
         methods: cards::METHOD,
         weeks: weeks(),
         deadlines: DEADLINES,

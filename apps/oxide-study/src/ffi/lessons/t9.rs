@@ -1,0 +1,60 @@
+use crate::subject::Block::*;
+use crate::subject::Lesson;
+
+pub const LESSONS: &[Lesson] = &[
+    Lesson {
+        key: "f5.photons",
+        topic: 9,
+        title: "Fotones y efecto fotoeléctrico",
+        summary: "La luz también es partícula: energía del fotón, trabajo de extracción y energía cinética de los electrones.",
+        skills: &["ffi.photo"],
+        blocks: &[
+            P("Al iluminar un metal pueden salir electrones. La física clásica no explicaba por qué solo pasa por encima de cierta frecuencia, aunque la luz sea muy intensa. Einstein lo explicó en 1905: la luz llega en paquetes, los *fotones*."),
+            Math("$ E = h f = (h c)/lambda quad quad h = \"6,63\" dot 10^(-34) upright(\"J s\") $"),
+            Def("Ecuación de Einstein", "Cada fotón cede su energía a un electrón. Si supera el trabajo de extracción del metal $W_0$, el electrón sale con energía cinética máxima $E_c = h f - W_0$."),
+            P("La *frecuencia umbral* es $f_0 = W_0 slash h$: por debajo no sale ningún electrón, por mucha intensidad que haya. Más intensidad = más fotones = más electrones, pero no más rápidos."),
+            Ex("Luz de $200 upright(\"nm\")$ sobre cinc ($W_0 = \"4,3\" upright(\"eV\")$)", "$ E = (\"6,63\" dot 10^(-34) dot 3 dot 10^8)/(2 dot 10^(-7)) = \"9,95\" dot 10^(-19) upright(\"J\") = \"6,22\" upright(\"eV\") $\n$ E_c = \"6,22\" - \"4,3\" = \"1,92\" upright(\"eV\") $"),
+            Tip("Trabaja en eV: divide los julios entre $\"1,6\" dot 10^(-19)$. Atajo: $E [upright(\"eV\")] approx 1240 slash lambda [upright(\"nm\")]$."),
+            Check("Si se duplica la intensidad de la luz (misma frecuencia), la energía cinética máxima de los electrones…", ["Se duplica", "No cambia", "Se reduce"], 1, "Solo depende de $h f - W_0$; la intensidad cambia cuántos electrones salen."),
+        ],
+    },
+    Lesson {
+        key: "f8.photo",
+        topic: 9,
+        title: "Efecto fotoeléctrico: los cálculos",
+        summary: "Electronvoltios, frecuencia umbral y un ejemplo completo paso a paso.",
+        skills: &["ffi.photo.photon", "ffi.photo.threshold", "ffi.photo.kinetic"],
+        blocks: &[
+            P("Es el *único cálculo* de este tema, según la clase. Siempre son los mismos pasos."),
+            Def("Electronvoltio", "La energía que gana un electrón al cruzar 1 V: $1 upright(\"eV\") = \"1,6\" dot 10^(-19) upright(\"J\")$. De eV a J se *multiplica*; de J a eV se *divide*."),
+            Def("Pasos", "+ Pasa $W_0$ a julios.\n+ Frecuencia umbral: $f_0 = W_0 slash h$. Si $f < f_0$, no sale ningún electrón y has terminado.\n+ Energía del fotón: $E = h f$.\n+ Energía cinética: $E_c = E - W_0$."),
+            Ex("$W_0 = \"2,29\" upright(\"eV\")$ y $f = 7 dot 10^14 upright(\"Hz\")$", "$ W_0 &= \"2,29\" dot \"1,6\" dot 10^(-19) = \"3,66\" dot 10^(-19) upright(\"J\") \\ f_0 &= (\"3,66\" dot 10^(-19))/(\"6,63\" dot 10^(-34)) = \"5,53\" dot 10^14 upright(\"Hz\") \\ E &= \"6,63\" dot 10^(-34) dot 7 dot 10^14 = \"4,64\" dot 10^(-19) upright(\"J\") \\ E_c &= \"4,64\" dot 10^(-19) - \"3,66\" dot 10^(-19) = \"9,8\" dot 10^(-20) upright(\"J\") $"),
+            Tip("Si $E_c$ te sale negativa, no es un error de signo: es que no hay efecto fotoeléctrico."),
+            Check("Una luz roja muy intensa no arranca electrones. ¿Qué pruebas?", ["Más luz roja", "Luz azul", "Dejarla más tiempo"], 1, "Hace falta más energía por fotón, es decir, más frecuencia."),
+            Check("$W_0 = 2 upright(\"eV\")$ y el fotón trae $5 upright(\"eV\")$. ¿Con qué energía sale el electrón?", ["$7 upright(\"eV\")$", "$5 upright(\"eV\")$", "$3 upright(\"eV\")$"], 2, "$5 - 2$."),
+        ],
+    },
+    Lesson {
+        key: "f8.devices",
+        topic: 9,
+        title: "Sensores de imagen, láser y cúbits",
+        summary: "Cómo ve una cámara digital, por qué un láser es de un solo color y qué es la superposición.",
+        skills: &[],
+        blocks: &[
+            H("La cámara digital"),
+            P("La lente lleva la luz a un sensor (*CCD* o *CMOS*), una rejilla de celdas. En cada celda la luz libera electrones: cuanta más luz, más carga. Esa carga se convierte en datos."),
+            Def("Mosaico de Bayer", "Una celda cuenta luz, no distingue colores. Por eso lleva encima un filtro rojo, verde o azul, y el color se saca combinando celdas vecinas. Hay el *doble de verdes* porque el ojo es más sensible a ese color."),
+            H("El cuerpo negro"),
+            P("Todo cuerpo emite radiación según su temperatura; al calentarse, su máximo se mueve hacia longitudes de onda más cortas. La física clásica predecía una energía infinita en las más cortas, la *catástrofe ultravioleta*. Planck lo resolvió con paquetes de energía: $E = h f$."),
+            H("El láser"),
+            Def("Emisión estimulada", "Un fotón con la energía justa llega a un átomo *excitado*, el electrón baja de nivel y suelta *otro fotón igual*. De uno salen dos, y se repite en cadena."),
+            P("Por eso toda la luz de un láser tiene la misma frecuencia. El material va entre dos espejos, el *resonador*: la luz rebota y se multiplica, y uno de ellos deja salir el rayo. Hay que seguir metiendo energía para volver a excitar los átomos."),
+            H("Computación cuántica"),
+            Def("Cúbit", "Un bit es 0 o 1. Un cúbit puede estar en una *superposición* de los dos hasta que se mide; al medir sale 0 o 1."),
+            P("Las puertas cuánticas giran el estado del cúbit. Cualquier ruido rompe la superposición, y por eso muchos ordenadores cuánticos trabajan a temperaturas bajísimas."),
+            Check("¿Por qué hay el doble de filtros verdes en un sensor?", ["Son más baratos", "El ojo es más sensible al verde", "El verde tiene más energía"], 1, "Así la imagen se ve con más detalle."),
+            Check("Para que haya emisión estimulada, el átomo tiene que estar…", ["Excitado", "En su nivel más bajo", "Sin electrones"], 0, "Si el electrón está abajo, absorbe el fotón en vez de emitir otro."),
+            Check("Al medir un cúbit en superposición se obtiene…", ["Un valor entre 0 y 1", "Los dos a la vez", "0 o 1"], 2, "La medida rompe la superposición."),
+        ],
+    },
+];

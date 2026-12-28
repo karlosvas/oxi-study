@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "oxide-study",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "oxide-study",
+      "database_id": "<id que da `wrangler d1 create oxide-study`>",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
